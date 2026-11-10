@@ -6,7 +6,9 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteConstraintException;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.database.sqlite.SQLiteStatement;
 
+import java.util.Locale;
 import java.util.ArrayList;
 
 /**
@@ -16,7 +18,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Database configuration
     private static final String DATABASE_NAME = "impetus.db";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
 
     // Users table
     public static final String TABLE_USERS = "users";
@@ -25,6 +27,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String PASSWORD = "password";
     public static final String GOAL_WEIGHT = "goal_weight";
     public static final String PHONE_NUMBER = "phone_number";
+    public static final String GOAL_ACHIEVED = "goal_achieved";
 
     // Weigh-ins table
     public static final String TABLE_WEIGH_INS = "weigh_ins";
@@ -51,7 +54,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         USERNAME + " TEXT NOT NULL UNIQUE, " +
                         PASSWORD + " TEXT NOT NULL, " +
                         GOAL_WEIGHT + " REAL, " +
-                        PHONE_NUMBER + " TEXT" +
+                        PHONE_NUMBER + " TEXT, " +
+                        GOAL_ACHIEVED + " INTEGER NOT NULL DEFAULT 0" +
                         ")";
 
         String createWeighInsTable =
@@ -72,7 +76,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Recreates the database tables when the database version changes.
+     * Applies incremental schema changes while preserving existing data.
      */
     @Override
     public void onUpgrade(
@@ -80,10 +84,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             int oldVersion,
             int newVersion
     ) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_WEIGH_INS);
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_USERS);
-
-        onCreate(db);
+        if (oldVersion < 2 && newVersion >= 2) {
+            db.execSQL(
+                    "ALTER TABLE " + TABLE_USERS
+                            + " ADD COLUMN " + GOAL_ACHIEVED
+                            + " INTEGER NOT NULL DEFAULT 0"
+            );
+        }
     }
 
     // User account methods
@@ -202,7 +209,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Updates the user's target weight.
+     * Updates the goal, resetting achievement state only when
+     * the target changes.
      */
     public boolean updateGoalWeight(
             long userId,
@@ -210,14 +218,49 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     ) {
         SQLiteDatabase db = getWritableDatabase();
 
+        String sql =
+                "UPDATE " + TABLE_USERS
+                        + " SET " + GOAL_ACHIEVED
+                        + " = CASE WHEN " + GOAL_WEIGHT + " = ?"
+                        + " THEN " + GOAL_ACHIEVED
+                        + " ELSE 0 END, "
+                        + GOAL_WEIGHT + " = ?"
+                        + " WHERE " + USER_ID + " = ?";
+
+        try (SQLiteStatement statement = db.compileStatement(sql)) {
+            statement.bindDouble(1, goalWeight);
+            statement.bindDouble(2, goalWeight);
+            statement.bindLong(3, userId);
+
+            return statement.executeUpdateDelete() > 0;
+        }
+    }
+
+    /**
+     * Records an achievement only if the specified goal is still
+     * current and has not already been recorded.
+     *
+     * @return true only for the first successful recording
+     */
+    public boolean recordGoalAchievement(
+            long userId,
+            double expectedGoalWeight
+    ) {
+        SQLiteDatabase db = getWritableDatabase();
+
         ContentValues values = new ContentValues();
-        values.put(GOAL_WEIGHT, goalWeight);
+        values.put(GOAL_ACHIEVED, 1);
 
         int rowsUpdated = db.update(
                 TABLE_USERS,
                 values,
-                USER_ID + " = ?",
-                new String[]{String.valueOf(userId)}
+                USER_ID + " = ? AND "
+                        + GOAL_WEIGHT + " = ? AND "
+                        + GOAL_ACHIEVED + " = 0",
+                new String[]{
+                        String.valueOf(userId),
+                        String.valueOf(expectedGoalWeight)
+                }
         );
 
         return rowsUpdated > 0;
@@ -325,7 +368,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Retrieves all weigh-ins belonging to the specified user.
+     * Retrieves the user's weigh-ins ordered by recorded date and time,
+     * newest first. Unreadable timestamps follow readable timestamps.
      */
     public ArrayList<WeighInEntry> getWeighInsForUser(
             long userId
@@ -389,7 +433,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             }
         }
 
-        return entries;
+        return new ArrayList<>(
+                WeighInChronology.newestFirst(
+                        entries,
+                        Locale.getDefault()
+                )
+        );
     }
 
     /**
