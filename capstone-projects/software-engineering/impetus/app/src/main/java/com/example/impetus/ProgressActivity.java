@@ -24,6 +24,7 @@ public class ProgressActivity extends AppCompatActivity {
 
     // Database and user session
     private DatabaseHelper databaseHelper;
+    private WeightManagementService weightManagementService;
     private long currentUserId;
 
     // Progress summary controls
@@ -53,6 +54,10 @@ public class ProgressActivity extends AppCompatActivity {
         }
 
         databaseHelper = new DatabaseHelper(this);
+
+        weightManagementService = new WeightManagementService(
+                new SQLiteWeightRepository(databaseHelper)
+        );
 
         initializeViews();
         setupBottomNavigation();
@@ -188,8 +193,10 @@ public class ProgressActivity extends AppCompatActivity {
 
         boolean goalReached =
                 !entries.isEmpty()
-                        && goalWeight > 0
-                        && entries.get(0).getWeight() <= goalWeight;
+                        && weightManagementService.isGoalReached(
+                        entries.get(0).getWeight(),
+                        goalWeight
+                );
 
         goalReachedCard.setVisibility(
                 goalReached ? View.VISIBLE : View.GONE

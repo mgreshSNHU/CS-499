@@ -40,6 +40,7 @@ public class DashboardActivity extends AppCompatActivity {
 
     private WeighInAdapter weighInAdapter;
     private DatabaseHelper databaseHelper;
+    private WeightManagementService weightManagementService;
     private long currentUserId;
 
     @Override
@@ -48,6 +49,10 @@ public class DashboardActivity extends AppCompatActivity {
         setContentView(R.layout.activity_dashboard);
 
         databaseHelper = new DatabaseHelper(this);
+
+        weightManagementService = new WeightManagementService(
+                new SQLiteWeightRepository(databaseHelper)
+        );
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -141,8 +146,9 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     /**
-     * Deletes a weigh-in and refreshes the dashboard summary.
+     * Deletes a weigh-in and reloads the three most recent entries.
      */
+    @SuppressLint("NotifyDataSetChanged")
     private void deleteWeighIn(int position) {
         WeighInEntry entry = weighInEntries.get(position);
 
@@ -152,9 +158,8 @@ public class DashboardActivity extends AppCompatActivity {
         );
 
         if (deleted) {
-            weighInEntries.remove(position);
-            weighInAdapter.notifyItemRemoved(position);
-
+            refreshRecentWeighIns();
+            weighInAdapter.notifyDataSetChanged();
             updateDashboardSummary();
         }
     }
@@ -377,6 +382,9 @@ public class DashboardActivity extends AppCompatActivity {
      * Calculates and displays progress between the starting weight
      * and the user's goal weight.
      */
+    /**
+     * Displays progress calculated by the weight-management service.
+     */
     private void updateGoalProgress(
             List<WeighInEntry> entries,
             double currentWeight,
@@ -396,7 +404,20 @@ public class DashboardActivity extends AppCompatActivity {
         }
 
         double remaining =
-                Math.max(0, currentWeight - goalWeight);
+                weightManagementService.calculateRemainingWeight(
+                        currentWeight,
+                        goalWeight
+                );
+
+        double startingWeight =
+                entries.get(entries.size() - 1).getWeight();
+
+        int progress =
+                weightManagementService.calculateProgressPercent(
+                        startingWeight,
+                        currentWeight,
+                        goalWeight
+                );
 
         textRemainingWeight.setText(
                 getString(
@@ -405,41 +426,15 @@ public class DashboardActivity extends AppCompatActivity {
                 )
         );
 
-        WeighInEntry startingEntry =
-                entries.get(entries.size() - 1);
-
-        double startingWeight =
-                startingEntry.getWeight();
-
-        double totalNeeded =
-                startingWeight - goalWeight;
-
-        double lostSoFar =
-                startingWeight - currentWeight;
-
-        int progress = 0;
-
-        if (totalNeeded > 0) {
-            progress = (int) Math.round(
-                    (lostSoFar / totalNeeded) * 100
-            );
-
-            // Keep the displayed progress within the valid 0–100 range.
-            progress = Math.max(
-                    0,
-                    Math.min(100, progress)
-            );
-        }
-
-        circularProgress.setProgress(progress);
-        linearProgress.setProgress(progress);
-
         textProgressPercent.setText(
                 getString(
                         R.string.percent_format,
                         progress
                 )
         );
+
+        circularProgress.setProgress(progress);
+        linearProgress.setProgress(progress);
     }
 
     /**
@@ -457,8 +452,10 @@ public class DashboardActivity extends AppCompatActivity {
 
         boolean goalReached =
                 !entries.isEmpty()
-                        && goalWeight > 0
-                        && entries.get(0).getWeight() <= goalWeight;
+                        && weightManagementService.isGoalReached(
+                        entries.get(0).getWeight(),
+                        goalWeight
+                );
 
         goalReachedCard.setVisibility(
                 goalReached ? View.VISIBLE : View.GONE

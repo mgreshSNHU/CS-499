@@ -43,6 +43,8 @@ public class AddWeightActivity extends AppCompatActivity {
 
     // Database and user session
     private DatabaseHelper databaseHelper;
+    private WeightRepository weightRepository;
+    private WeightManagementService weightManagementService;
     private long currentUserId;
 
     // Edit-mode state
@@ -55,6 +57,11 @@ public class AddWeightActivity extends AppCompatActivity {
         setContentView(R.layout.activity_add_weight);
 
         databaseHelper = new DatabaseHelper(this);
+
+        weightRepository = new SQLiteWeightRepository(databaseHelper);
+
+        weightManagementService =
+                new WeightManagementService(weightRepository);
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -311,8 +318,8 @@ public class AddWeightActivity extends AppCompatActivity {
         double weight;
 
         try {
-            weight = Double.parseDouble(weightText);
-        } catch (NumberFormatException exception) {
+            weight = weightManagementService.validateWeight(weightText);
+        } catch (IllegalArgumentException exception) {
             editWeight.setError(
                     getString(R.string.invalid_weight)
             );
@@ -363,7 +370,7 @@ public class AddWeightActivity extends AppCompatActivity {
             int mood,
             String notes
     ) {
-        boolean updated = databaseHelper.updateWeighIn(
+        boolean updated = weightManagementService.updateWeighIn(
                 weighInId,
                 currentUserId,
                 weight,
@@ -400,7 +407,7 @@ public class AddWeightActivity extends AppCompatActivity {
             int mood,
             String notes
     ) {
-        long result = databaseHelper.addWeighIn(
+        long result = weightManagementService.addWeighIn(
                 currentUserId,
                 weight,
                 date,
@@ -445,7 +452,7 @@ public class AddWeightActivity extends AppCompatActivity {
         double goalWeight =
                 databaseHelper.getGoalWeight(currentUserId);
 
-        if (goalWeight <= 0 || weight > goalWeight) {
+        if (!weightManagementService.isGoalReached(weight, goalWeight)) {
             return;
         }
 
