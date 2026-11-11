@@ -110,6 +110,80 @@ public class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    public void upgradeToVersionThreeHashesPasswordAndPreservesData() {
+        createVersionOneTables();
+
+        database.execSQL(
+                "INSERT INTO users "
+                        + "(id, username, password, goal_weight) "
+                        + "VALUES (?, ?, ?, ?)",
+                new Object[]{
+                        7L, "legacy-user", "Legacy-password-123!", 200.0
+                }
+        );
+
+        database.execSQL(
+                "INSERT INTO weigh_ins "
+                        + "(id, user_id, weight, date, time, mood, notes) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                new Object[]{
+                        12L, 7L, 265.0, "Nov 10, 2026",
+                        "4:00 PM", 5, "Keep this record"
+                }
+        );
+
+        database.beginTransaction();
+
+        try {
+            helper.onUpgrade(database, 1, 3);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
+
+        try (Cursor cursor = database.rawQuery(
+                "SELECT id, username, password, goal_weight, goal_achieved "
+                        + "FROM users WHERE id = 7",
+                null
+        )) {
+            assertTrue(cursor.moveToFirst());
+
+            String storedRecord = cursor.getString(2);
+
+            assertEquals(7L, cursor.getLong(0));
+            assertEquals("legacy-user", cursor.getString(1));
+            assertTrue(storedRecord.startsWith("pbkdf2-sha256$"));
+
+            assertTrue(
+                    new PasswordHasher().verify(
+                            "Legacy-password-123!",
+                            storedRecord
+                    )
+            );
+
+            org.junit.Assert.assertFalse(
+                    new PasswordHasher().verify(
+                            "Wrong-password",
+                            storedRecord
+                    )
+            );
+
+            assertEquals(200.0, cursor.getDouble(3), 0.0001);
+            assertEquals(0, cursor.getInt(4));
+        }
+
+        try (Cursor cursor = database.rawQuery(
+                "SELECT user_id, weight, notes FROM weigh_ins WHERE id = 12",
+                null
+        )) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(7L, cursor.getLong(0));
+            assertEquals(265.0, cursor.getDouble(1), 0.0001);
+            assertEquals("Keep this record", cursor.getString(2));
+        }
+    }
+
     /**
      * Reproduces the original schema independently of current onCreate().
      */

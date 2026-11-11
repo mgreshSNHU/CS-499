@@ -18,7 +18,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Database configuration
     private static final String DATABASE_NAME = "impetus.db";
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 3;
+
+    private final PasswordHasher passwordHasher = new PasswordHasher();
 
     // Users table
     public static final String TABLE_USERS = "users";
@@ -76,7 +78,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Applies incremental schema changes while preserving existing data.
+     * Applies incremental upgrades while preserving existing records.
      */
     @Override
     public void onUpgrade(
@@ -90,6 +92,61 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                             + " ADD COLUMN " + GOAL_ACHIEVED
                             + " INTEGER NOT NULL DEFAULT 0"
             );
+        }
+
+        if (oldVersion < 3 && newVersion >= 3) {
+            migratePlaintextPasswords(db);
+        }
+    }
+
+    /**
+     * Converts version-one and version-two plaintext passwords to hashes.
+     * SQLiteOpenHelper runs this upgrade inside its transaction.
+     */
+    private void migratePlaintextPasswords(SQLiteDatabase db) {
+        ArrayList<Long> userIds = new ArrayList<>();
+        ArrayList<String> hashedPasswords = new ArrayList<>();
+
+        try (Cursor cursor = db.query(
+                TABLE_USERS,
+                new String[]{USER_ID, PASSWORD},
+                null,
+                null,
+                null,
+                null,
+                null
+        )) {
+            int idColumn = cursor.getColumnIndexOrThrow(USER_ID);
+            int passwordColumn = cursor.getColumnIndexOrThrow(PASSWORD);
+
+            while (cursor.moveToNext()) {
+                userIds.add(cursor.getLong(idColumn));
+
+                hashedPasswords.add(
+                        passwordHasher.hash(
+                                cursor.getString(passwordColumn)
+                        )
+                );
+            }
+        }
+
+        // Finish reading before updating the table.
+        for (int index = 0; index < userIds.size(); index++) {
+            ContentValues values = new ContentValues();
+            values.put(PASSWORD, hashedPasswords.get(index));
+
+            int updated = db.update(
+                    TABLE_USERS,
+                    values,
+                    USER_ID + " = ?",
+                    new String[]{String.valueOf(userIds.get(index))}
+            );
+
+            if (updated != 1) {
+                throw new IllegalStateException(
+                        "Password migration could not update an account."
+                );
+            }
         }
     }
 
@@ -108,7 +165,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         ContentValues values = new ContentValues();
         values.put(USERNAME, username);
-        values.put(PASSWORD, password);
+        values.put(PASSWORD, passwordHasher.hash(password));
 
         return db.insert(
                 TABLE_USERS,
@@ -118,41 +175,48 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Validates a username and password against the users table.
+     * Verifies a password against the user's stored salted hash.
      *
-     * @return the matching user ID, or -1 if authentication fails
+     * @return the user ID, or -1 if authentication fails
      */
     public long authenticateUser(
             String username,
             String password
     ) {
+        if (username == null || password == null) {
+            return -1;
+        }
+
         SQLiteDatabase db = getReadableDatabase();
 
-        String selection =
-                USERNAME + " = ? AND " + PASSWORD + " = ?";
-
-        String[] selectionArgs = {
-                username,
-                password
-        };
+        final long userId;
+        final String storedRecord;
 
         try (Cursor cursor = db.query(
                 TABLE_USERS,
-                new String[]{USER_ID},
-                selection,
-                selectionArgs,
+                new String[]{USER_ID, PASSWORD},
+                USERNAME + " = ?",
+                new String[]{username},
                 null,
                 null,
                 null
         )) {
-            if (cursor.moveToFirst()) {
-                return cursor.getLong(
-                        cursor.getColumnIndexOrThrow(USER_ID)
-                );
+            if (!cursor.moveToFirst()) {
+                return -1;
             }
+
+            userId = cursor.getLong(
+                    cursor.getColumnIndexOrThrow(USER_ID)
+            );
+
+            storedRecord = cursor.getString(
+                    cursor.getColumnIndexOrThrow(PASSWORD)
+            );
         }
 
-        return -1;
+        return passwordHasher.verify(password, storedRecord)
+                ? userId
+                : -1;
     }
 
     /**

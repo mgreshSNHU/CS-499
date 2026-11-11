@@ -21,6 +21,7 @@
     <string name="invalid_credentials">Invalid username or password</string>
     <string name="username_exists">Username already exists</string>
     <string-array name="motivational_quote">No pain, no gain.</string-array>
+    <string name="account_operation_failed">Unable to complete the account operation. Please try again.</string>
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
