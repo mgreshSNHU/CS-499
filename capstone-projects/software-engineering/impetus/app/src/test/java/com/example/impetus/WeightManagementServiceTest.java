@@ -171,6 +171,46 @@ public class WeightManagementServiceTest {
         assertInvalidWeight("1e309");
     }
 
+    @Test
+    public void recordsAchievementOnlyOnce() {
+        repository.entries = Collections.singletonList(
+                new WeighInEntry(
+                        1L, "Nov 10, 2026", "4:00 PM",
+                        200.0, 5, ""
+                )
+        );
+
+        org.junit.Assert.assertTrue(
+                service.recordGoalAchievement(1L, 200.0)
+        );
+
+        assertFalse(service.recordGoalAchievement(1L, 200.0));
+    }
+
+    @Test
+    public void olderBelowGoalEntryDoesNotOverrideLatestWeight() {
+        // Repository results are ordered newest first.
+        repository.entries = java.util.Arrays.asList(
+                new WeighInEntry(
+                        2L, "Nov 10, 2026", "4:00 PM",
+                        210.0, 5, ""
+                ),
+                new WeighInEntry(
+                        3L, "Nov 1, 2026", "4:00 PM",
+                        195.0, 5, ""
+                )
+        );
+
+        assertFalse(service.recordGoalAchievement(1L, 200.0));
+        assertFalse(repository.achievementRecorded);
+    }
+
+    @Test
+    public void noEntriesProducesNoAchievement() {
+        assertFalse(service.recordGoalAchievement(1L, 200.0));
+        assertFalse(repository.achievementRecorded);
+    }
+
     private void assertInvalidWeight(String input) {
         try {
             service.validateWeight(input);
@@ -185,6 +225,9 @@ public class WeightManagementServiceTest {
      * Records calls without accessing Android or SQLite.
      */
     private static class FakeWeightRepository implements WeightRepository {
+
+        List<WeighInEntry> entries = Collections.emptyList();
+        boolean achievementRecorded;
 
         boolean addCalled;
         boolean updateCalled;
@@ -204,7 +247,7 @@ public class WeightManagementServiceTest {
 
         @Override
         public List<WeighInEntry> getWeighInsForUser(long userId) {
-            return Collections.emptyList();
+            return entries;
         }
 
         @Override
@@ -226,6 +269,19 @@ public class WeightManagementServiceTest {
             throw new UnsupportedOperationException(
                     "Deletion is not used by these tests."
             );
+        }
+
+        @Override
+        public boolean recordGoalAchievement(
+                long userId,
+                double expectedGoalWeight
+        ) {
+            if (achievementRecorded) {
+                return false;
+            }
+
+            achievementRecorded = true;
+            return true;
         }
     }
 }

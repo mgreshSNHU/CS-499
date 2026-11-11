@@ -32,6 +32,8 @@ public class SettingsActivity extends AppCompatActivity {
 
     // Database and user session
     private DatabaseHelper databaseHelper;
+    private WeightManagementService weightManagementService;
+    private GoalNotificationService goalNotificationService;
     private long currentUserId;
 
     // Settings display controls
@@ -45,6 +47,16 @@ public class SettingsActivity extends AppCompatActivity {
         setContentView(R.layout.activity_settings);
 
         databaseHelper = new DatabaseHelper(this);
+
+        weightManagementService = new WeightManagementService(
+                new SQLiteWeightRepository(databaseHelper)
+        );
+
+        goalNotificationService = new GoalNotificationService(
+                this,
+                databaseHelper,
+                weightManagementService
+        );
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -142,34 +154,33 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     /**
-     * Validates and saves the goal weight entered by the user.
+     * Validates the goal, saves it, and evaluates existing progress.
      */
     private void saveGoalWeight(EditText input) {
-        String value =
-                input.getText()
-                        .toString()
-                        .trim();
+        String value = input.getText().toString().trim();
 
-        if (value.isEmpty()) {
+        final double goalWeight;
+
+        try {
+            goalWeight = weightManagementService.validateWeight(value);
+        } catch (IllegalArgumentException exception) {
+            android.widget.Toast.makeText(
+                    this,
+                    R.string.invalid_weight,
+                    android.widget.Toast.LENGTH_SHORT
+            ).show();
+
             return;
         }
 
-        try {
-            double goalWeight =
-                    Double.parseDouble(value);
+        boolean updated = databaseHelper.updateGoalWeight(
+                currentUserId,
+                goalWeight
+        );
 
-            boolean updated =
-                    databaseHelper.updateGoalWeight(
-                            currentUserId,
-                            goalWeight
-                    );
-
-            if (updated) {
-                updateGoalWeightDisplay();
-            }
-
-        } catch (NumberFormatException ignored) {
-            // Invalid numeric input is ignored and no database change is made.
+        if (updated) {
+            updateGoalWeightDisplay();
+            goalNotificationService.checkAndNotify(currentUserId);
         }
     }
 

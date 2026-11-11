@@ -1,5 +1,7 @@
 package com.example.impetus;
 
+import java.util.List;
+
 /**
  * Coordinates weight validation and weigh-in storage independently
  * of Android screens.
@@ -150,6 +152,34 @@ public class WeightManagementService {
         return !Double.isNaN(goalWeight)
                 && !Double.isInfinite(goalWeight)
                 && goalWeight > 0.0;
+    }
+
+    /**
+     * Records a new achievement based on the latest recorded weigh-in.
+     *
+     * @return true only when an achievement is newly recorded
+     */
+    public boolean recordGoalAchievement(
+            long userId,
+            double expectedGoalWeight
+    ) {
+        List<WeighInEntry> entries =
+                weightRepository.getWeighInsForUser(userId);
+
+        if (entries.isEmpty()) {
+            return false;
+        }
+
+        double currentWeight = entries.get(0).getWeight();
+
+        if (!isGoalReached(currentWeight, expectedGoalWeight)) {
+            return false;
+        }
+
+        return weightRepository.recordGoalAchievement(
+                userId,
+                expectedGoalWeight
+        );
     }
 
     private void requireValidWeight(double weight) {

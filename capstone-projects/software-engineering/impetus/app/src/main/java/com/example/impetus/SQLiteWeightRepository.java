@@ -57,4 +57,15 @@ public class SQLiteWeightRepository implements WeightRepository {
     public boolean deleteWeighIn(long weighInId, long userId) {
         return databaseHelper.deleteWeighIn(weighInId, userId);
     }
+
+    @Override
+    public boolean recordGoalAchievement(
+            long userId,
+            double expectedGoalWeight
+    ) {
+        return databaseHelper.recordGoalAchievement(
+                userId,
+                expectedGoalWeight
+        );
+    }
 }

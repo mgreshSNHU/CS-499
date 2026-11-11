@@ -32,4 +32,10 @@ public interface WeightRepository {
     );
 
     boolean deleteWeighIn(long weighInId, long userId);
+
+    /**
+     * Records an achievement only if the goal is still current
+     * and has not already been recorded.
+     */
+    boolean recordGoalAchievement(long userId, double expectedGoalWeight);
 }

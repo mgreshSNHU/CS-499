@@ -51,6 +51,9 @@ public class AddWeightActivity extends AppCompatActivity {
     private boolean editMode = false;
     private long weighInId = -1;
 
+    // Notification Service
+    private GoalNotificationService goalNotificationService;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -62,6 +65,12 @@ public class AddWeightActivity extends AppCompatActivity {
 
         weightManagementService =
                 new WeightManagementService(weightRepository);
+
+        goalNotificationService = new GoalNotificationService(
+                this,
+                databaseHelper,
+                weightManagementService
+        );
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -381,6 +390,7 @@ public class AddWeightActivity extends AppCompatActivity {
         );
 
         if (updated) {
+            sendGoalSmsIfNeeded();
             Toast.makeText(
                     AddWeightActivity.this,
                     R.string.weigh_in_updated,
@@ -417,7 +427,7 @@ public class AddWeightActivity extends AppCompatActivity {
         );
 
         if (result != -1) {
-            sendGoalSmsIfNeeded(weight);
+            sendGoalSmsIfNeeded();
 
             Toast.makeText(
                     AddWeightActivity.this,
@@ -436,57 +446,9 @@ public class AddWeightActivity extends AppCompatActivity {
     }
 
     /**
-     * Sends an SMS notification when a new weigh-in reaches the user's
-     * target weight and all required SMS settings are enabled.
+     * Evaluates achievements through the shared notification handler.
      */
-    @SuppressWarnings("deprecation")
-    private void sendGoalSmsIfNeeded(double weight) {
-        boolean smsEnabled =
-                getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                        .getBoolean(KEY_SMS_ENABLED, true);
-
-        if (!smsEnabled) {
-            return;
-        }
-
-        double goalWeight =
-                databaseHelper.getGoalWeight(currentUserId);
-
-        if (!weightManagementService.isGoalReached(weight, goalWeight)) {
-            return;
-        }
-
-        boolean permissionGranted =
-                ContextCompat.checkSelfPermission(
-                        this,
-                        Manifest.permission.SEND_SMS
-                ) == PackageManager.PERMISSION_GRANTED;
-
-        if (!permissionGranted) {
-            return;
-        }
-
-        String phoneNumber =
-                databaseHelper.getPhoneNumber(currentUserId);
-
-        if (phoneNumber.isEmpty()) {
-            return;
-        }
-
-        String message = getString(
-                R.string.goal_reached_sms,
-                goalWeight
-        );
-
-        SmsManager smsManager =
-                SmsManager.getDefault();
-
-        smsManager.sendTextMessage(
-                phoneNumber,
-                null,
-                message,
-                null,
-                null
-        );
+    private void sendGoalSmsIfNeeded() {
+        goalNotificationService.checkAndNotify(currentUserId);
     }
 }
