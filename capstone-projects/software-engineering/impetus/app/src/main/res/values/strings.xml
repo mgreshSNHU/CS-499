@@ -31,7 +31,9 @@
 
     <!-- Dashboard -->
     <string name="dashboard_title">Impetus</string>
-    <string name="dashboard_greeting">Good Afternoon</string>
+    <string name="dashboard_greeting">Good afternoon</string>
+    <string name="dashboard_greeting_morning">Good morning</string>
+    <string name="dashboard_greeting_evening">Good evening</string>
     <string name="profile_description">User profile</string>
     <string name="profile_initials">MG</string>
     <string name="current_weight">Current Weight</string>

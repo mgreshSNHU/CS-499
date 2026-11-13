@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.time.LocalTime;
 
 /**
  * Displays the main Impetus dashboard.
@@ -382,6 +383,27 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     /**
+     * Selects a greeting using the device's local time.
+     */
+    private void updateGreeting() {
+        int hour = LocalTime.now().getHour();
+        int greeting;
+
+        if (hour < 12) {
+            greeting = R.string.dashboard_greeting_morning;
+        } else if (hour < 17) {
+            greeting = R.string.dashboard_greeting;
+        } else {
+            greeting = R.string.dashboard_greeting_evening;
+        }
+
+        TextView greetingView =
+                findViewById(R.id.textDashboardGreeting);
+
+        greetingView.setText(greeting);
+    }
+
+    /**
      * Loads the user's name and generates initials for the profile avatar.
      */
     private void updateUserProfile(DashboardData data) {
@@ -428,6 +450,8 @@ public class DashboardActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+
+        updateGreeting();
 
         if (viewModel != null) {
             viewModel.refresh();
