@@ -83,6 +83,33 @@ public final class ImpetusDependencies {
         };
     }
 
+    public ViewModelProvider.Factory weightHistoryViewModelFactory(
+            long userId
+    ) {
+        return new ViewModelProvider.Factory() {
+            @NonNull
+            @Override
+            public <T extends ViewModel> T create(
+                    @NonNull Class<T> modelClass
+            ) {
+                if (!modelClass.equals(WeightHistoryViewModel.class)) {
+                    throw new IllegalArgumentException(
+                            "Unsupported ViewModel: " + modelClass.getName()
+                    );
+                }
+
+                return Objects.requireNonNull(modelClass.cast(
+                        new WeightHistoryViewModel(
+                                weightManagementService,
+                                userRepository,
+                                databaseExecutor,
+                                userId
+                        )
+                ));
+            }
+        };
+    }
+
     public ViewModelProvider.Factory dashboardViewModelFactory(
             long userId
     ) {

@@ -6,6 +6,8 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import android.widget.Toast;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -23,9 +25,9 @@ public class ProgressActivity extends AppCompatActivity {
     private static final String KEY_USER_ID = "user_id";
 
     // Database and user session
-    private DatabaseHelper databaseHelper;
-    private WeightManagementService weightManagementService;
     private long currentUserId;
+
+    private WeightHistoryViewModel viewModel;
 
     // Progress summary controls
     private TextView textStartingWeight;
@@ -53,15 +55,9 @@ public class ProgressActivity extends AppCompatActivity {
             return;
         }
 
-        databaseHelper = new DatabaseHelper(this);
-
-        weightManagementService = new WeightManagementService(
-                new SQLiteWeightRepository(databaseHelper)
-        );
-
         initializeViews();
         setupBottomNavigation();
-        loadProgressData();
+        setupViewModel();
     }
 
     /**
@@ -81,128 +77,81 @@ public class ProgressActivity extends AppCompatActivity {
                 findViewById(R.id.textTotalChange);
     }
 
-    /**
-     * Loads the user's weigh-ins and updates all progress information.
-     */
-    private void loadProgressData() {
-        List<WeighInEntry> entries =
-                databaseHelper.getWeighInsForUser(currentUserId);
+    private void setupViewModel() {
+        viewModel = new ViewModelProvider(
+                this,
+                ImpetusDependencies.get(this)
+                        .weightHistoryViewModelFactory(currentUserId)
+        ).get(WeightHistoryViewModel.class);
 
-        double goalWeight =
-                databaseHelper.getGoalWeight(currentUserId);
+        viewModel.getState().observe(this, state -> {
+            if (state == null) {
+                return;
+            }
 
-        updateWeightChart(entries);
-        updateGoalReachedBanner(entries);
-        updateWeightSummary(entries, goalWeight);
+            if (state.data != null) {
+                renderProgress(state.data);
+            }
+
+            if (state.error != WeightHistoryViewModel.Error.NONE) {
+                viewModel.clearError();
+
+                Toast.makeText(
+                        this,
+                        R.string.weight_history_load_failed,
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
     }
 
     /**
-     * Updates the four summary values displayed below the chart.
+     * Formats the prepared progress data for display.
      */
-    private void updateWeightSummary(
-            List<WeighInEntry> entries,
-            double goalWeight
-    ) {
-        if (entries.isEmpty()) {
+    private void renderProgress(WeightHistoryData data) {
+        WeightChartView weightChart =
+                findViewById(R.id.weightChart);
+
+        weightChart.setWeights(data.chartWeights);
+
+        findViewById(R.id.cardGoalReached).setVisibility(
+                data.goalReached ? View.VISIBLE : View.GONE
+        );
+
+        if (data.currentEntry == null) {
             textStartingWeight.setText(R.string.not_available);
             textCurrentWeight.setText(R.string.not_available);
             textTotalChange.setText(R.string.not_available);
         } else {
-            WeighInEntry currentEntry =
-                    entries.get(0);
-
-            WeighInEntry startingEntry =
-                    entries.get(entries.size() - 1);
-
-            double startingWeight =
-                    startingEntry.getWeight();
-
-            double currentWeight =
-                    currentEntry.getWeight();
-
-            double totalChange =
-                    weightManagementService.calculateTotalChange(
-                            startingWeight,
-                            currentWeight
-                    );
-
             textStartingWeight.setText(
                     getString(
                             R.string.weight_with_unit_format,
-                            startingWeight
+                            data.startingEntry.getWeight()
                     )
             );
 
             textCurrentWeight.setText(
                     getString(
                             R.string.weight_with_unit_format,
-                            currentWeight
+                            data.currentEntry.getWeight()
                     )
             );
 
             textTotalChange.setText(
                     getString(
                             R.string.weight_change_format,
-                            totalChange
+                            data.totalChange
                     )
             );
         }
 
-        if (goalWeight > 0) {
-            textGoalWeight.setText(
-                    getString(
-                            R.string.weight_with_unit_format,
-                            goalWeight
-                    )
-            );
-        } else {
-            textGoalWeight.setText(R.string.not_set);
-        }
-    }
-
-    /**
-     * Supplies the user's weight history to the custom line chart.
-     */
-    private void updateWeightChart(
-            List<WeighInEntry> entries
-    ) {
-        WeightChartView weightChart =
-                findViewById(R.id.weightChart);
-
-        List<Double> weights =
-                new ArrayList<>();
-
-        for (WeighInEntry entry : entries) {
-            weights.add(entry.getWeight());
-        }
-
-        Collections.reverse(weights);
-
-        weightChart.setWeights(weights);
-    }
-
-    /**
-     * Displays the achievement banner when the user's latest weight
-     * is at or below the configured goal weight.
-     */
-    private void updateGoalReachedBanner(
-            List<WeighInEntry> entries
-    ) {
-        View goalReachedCard =
-                findViewById(R.id.cardGoalReached);
-
-        double goalWeight =
-                databaseHelper.getGoalWeight(currentUserId);
-
-        boolean goalReached =
-                !entries.isEmpty()
-                        && weightManagementService.isGoalReached(
-                        entries.get(0).getWeight(),
-                        goalWeight
-                );
-
-        goalReachedCard.setVisibility(
-                goalReached ? View.VISIBLE : View.GONE
+        textGoalWeight.setText(
+                data.goalWeight > 0
+                        ? getString(
+                        R.string.weight_with_unit_format,
+                        data.goalWeight
+                )
+                        : getString(R.string.not_set)
         );
     }
 
@@ -272,9 +221,8 @@ public class ProgressActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
 
-        if (databaseHelper != null
-                && currentUserId != -1) {
-            loadProgressData();
+        if (viewModel != null) {
+            viewModel.refresh();
         }
     }
 }

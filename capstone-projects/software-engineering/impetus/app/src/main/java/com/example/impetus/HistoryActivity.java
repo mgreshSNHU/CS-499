@@ -6,6 +6,8 @@ import android.os.Bundle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import android.widget.Toast;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -25,7 +27,7 @@ public class HistoryActivity extends AppCompatActivity {
     private final List<WeighInEntry> weighInEntries =
             new ArrayList<>();
 
-    private DatabaseHelper databaseHelper;
+    private WeightHistoryViewModel viewModel;
     private HistoryAdapter historyAdapter;
     private long currentUserId;
 
@@ -49,10 +51,10 @@ public class HistoryActivity extends AppCompatActivity {
             return;
         }
 
-        databaseHelper = new DatabaseHelper(this);
 
         setupRecyclerView();
         setupBottomNavigation();
+        setupViewModel();
     }
 
     /**
@@ -61,8 +63,6 @@ public class HistoryActivity extends AppCompatActivity {
     private void setupRecyclerView() {
         RecyclerView recyclerView =
                 findViewById(R.id.recyclerHistory);
-
-        refreshHistory();
 
         historyAdapter = new HistoryAdapter(
                 weighInEntries,
@@ -81,17 +81,6 @@ public class HistoryActivity extends AppCompatActivity {
         );
 
         recyclerView.setAdapter(historyAdapter);
-    }
-
-    /**
-     * Reloads all weigh-ins belonging to the current user.
-     */
-    private void refreshHistory() {
-        weighInEntries.clear();
-
-        weighInEntries.addAll(
-                databaseHelper.getWeighInsForUser(currentUserId)
-        );
     }
 
     /**
@@ -114,23 +103,56 @@ public class HistoryActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
-    /**
-     * Deletes a weigh-in from the database and updates the displayed list.
-     */
     private void deleteWeighIn(int position) {
-        WeighInEntry entry =
-                weighInEntries.get(position);
+        WeightHistoryViewModel.UiState current =
+                viewModel.getState().getValue();
 
-        boolean deleted =
-                databaseHelper.deleteWeighIn(
-                        entry.getId(),
-                        currentUserId
-                );
-
-        if (deleted) {
-            weighInEntries.remove(position);
-            historyAdapter.notifyItemRemoved(position);
+        if (current == null
+                || current.busy
+                || position < 0
+                || position >= weighInEntries.size()) {
+            return;
         }
+
+        viewModel.deleteWeighIn(
+                weighInEntries.get(position).getId()
+        );
+    }
+
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    private void setupViewModel() {
+        viewModel = new ViewModelProvider(
+                this,
+                ImpetusDependencies.get(this)
+                        .weightHistoryViewModelFactory(currentUserId)
+        ).get(WeightHistoryViewModel.class);
+
+        viewModel.getState().observe(this, state -> {
+            if (state == null) {
+                return;
+            }
+
+            if (state.data != null) {
+                weighInEntries.clear();
+                weighInEntries.addAll(state.data.entries);
+                historyAdapter.notifyDataSetChanged();
+            }
+
+            if (state.error != WeightHistoryViewModel.Error.NONE) {
+                int message = state.error
+                        == WeightHistoryViewModel.Error.DELETE_FAILED
+                        ? R.string.weight_history_delete_failed
+                        : R.string.weight_history_load_failed;
+
+                viewModel.clearError();
+
+                Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
     }
 
     /**
@@ -199,13 +221,8 @@ public class HistoryActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
 
-        if (databaseHelper == null
-                || currentUserId == -1
-                || historyAdapter == null) {
-            return;
+        if (viewModel != null) {
+            viewModel.refresh();
         }
-
-        refreshHistory();
-        historyAdapter.notifyDataSetChanged();
     }
 }
