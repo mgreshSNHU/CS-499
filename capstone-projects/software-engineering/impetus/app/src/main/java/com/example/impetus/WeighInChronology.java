@@ -51,7 +51,7 @@ public final class WeighInChronology {
         return sorted;
     }
 
-    private static LocalDateTime parseTimestamp(
+    static LocalDateTime parseTimestamp(
             WeighInEntry entry,
             Locale locale
     ) {

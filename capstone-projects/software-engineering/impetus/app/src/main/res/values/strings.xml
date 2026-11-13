@@ -94,6 +94,7 @@
     <string name="weigh_in_updated">Weigh-in updated</string>
     <string name="weigh_in_update_failed">Unable to update weigh-in</string>
     <string name="weigh_in_save_failed">Unable to save weigh-in</string>
+    <string name="achievement_check_failed">Your weight was saved, but the goal achievement check could not be completed.</string>
 
     <!-- Progress -->
     <string name="progress_title">Progress</string>

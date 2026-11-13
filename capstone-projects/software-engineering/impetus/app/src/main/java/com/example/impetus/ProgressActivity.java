@@ -121,7 +121,10 @@ public class ProgressActivity extends AppCompatActivity {
                     currentEntry.getWeight();
 
             double totalChange =
-                    currentWeight - startingWeight;
+                    weightManagementService.calculateTotalChange(
+                            startingWeight,
+                            currentWeight
+                    );
 
             textStartingWeight.setText(
                     getString(

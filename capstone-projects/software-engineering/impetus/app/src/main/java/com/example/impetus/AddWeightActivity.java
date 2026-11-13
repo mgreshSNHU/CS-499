@@ -1,17 +1,14 @@
 package com.example.impetus;
 
-import android.Manifest;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.telephony.SmsManager;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.lifecycle.ViewModelProvider;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.appbar.MaterialToolbar;
@@ -34,7 +31,6 @@ public class AddWeightActivity extends AppCompatActivity {
     // Application preferences
     private static final String PREFS_NAME = "ImpetusPrefs";
     private static final String KEY_USER_ID = "user_id";
-    private static final String KEY_SMS_ENABLED = "sms_enabled";
 
     // Form controls
     private TextInputEditText editDate;
@@ -42,35 +38,19 @@ public class AddWeightActivity extends AppCompatActivity {
     private TextView textMoodValue;
 
     // Database and user session
-    private DatabaseHelper databaseHelper;
-    private WeightRepository weightRepository;
-    private WeightManagementService weightManagementService;
     private long currentUserId;
 
     // Edit-mode state
     private boolean editMode = false;
     private long weighInId = -1;
 
-    // Notification Service
-    private GoalNotificationService goalNotificationService;
+    // Add Weight ViewModel
+    private AddWeightViewModel viewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add_weight);
-
-        databaseHelper = new DatabaseHelper(this);
-
-        weightRepository = new SQLiteWeightRepository(databaseHelper);
-
-        weightManagementService =
-                new WeightManagementService(weightRepository);
-
-        goalNotificationService = new GoalNotificationService(
-                this,
-                databaseHelper,
-                weightManagementService
-        );
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -106,6 +86,81 @@ public class AddWeightActivity extends AppCompatActivity {
         setupDatePicker();
         setupTimePicker();
         setupButtons();
+        setupViewModel();
+    }
+
+    /**
+     * Observes state from the ViewModel owned by this screen.
+     */
+    private void setupViewModel() {
+        viewModel = new ViewModelProvider(
+                this,
+                ImpetusDependencies.get(this).addWeightViewModelFactory()
+        ).get(AddWeightViewModel.class);
+
+        viewModel.getSaveStatus().observe(this, status -> {
+            if (status == null) {
+                return;
+            }
+
+            setSaving(status == AddWeightViewModel.SaveStatus.SAVING);
+
+            switch (status) {
+                case INVALID_WEIGHT:
+                    TextInputEditText editWeight =
+                            findViewById(R.id.editWeight);
+
+                    editWeight.setError(
+                            getString(R.string.invalid_weight)
+                    );
+                    editWeight.requestFocus();
+                    break;
+
+                case SAVE_FAILED:
+                    Toast.makeText(
+                            this,
+                            editMode
+                                    ? R.string.weigh_in_update_failed
+                                    : R.string.weigh_in_save_failed,
+                            Toast.LENGTH_SHORT
+                    ).show();
+                    break;
+
+                case SAVED:
+                case SAVED_WITH_NOTIFICATION_WARNING:
+                    Toast.makeText(
+                            this,
+                            editMode
+                                    ? R.string.weigh_in_updated
+                                    : R.string.weigh_in_saved,
+                            Toast.LENGTH_SHORT
+                    ).show();
+
+                    if (status == AddWeightViewModel.SaveStatus
+                            .SAVED_WITH_NOTIFICATION_WARNING) {
+                        Toast.makeText(
+                                this,
+                                R.string.achievement_check_failed,
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+
+                    finish();
+                    break;
+
+                default:
+                    // IDLE and SAVING require no additional action.
+                    break;
+            }
+        });
+    }
+
+    /**
+     * Prevents repeated submissions while a save is running.
+     */
+    private void setSaving(boolean saving) {
+        findViewById(R.id.buttonSaveWeight).setEnabled(!saving);
+        findViewById(R.id.buttonCancel).setEnabled(!saving);
     }
 
     /**
@@ -304,8 +359,7 @@ public class AddWeightActivity extends AppCompatActivity {
     }
 
     /**
-     * Validates the form and either creates a new database record or
-     * updates the existing weigh-in.
+     * Collects form input and submits it to the ViewModel.
      */
     private void saveWeighIn() {
         TextInputEditText editWeight = findViewById(R.id.editWeight);
@@ -324,18 +378,6 @@ public class AddWeightActivity extends AppCompatActivity {
             return;
         }
 
-        double weight;
-
-        try {
-            weight = weightManagementService.validateWeight(weightText);
-        } catch (IllegalArgumentException exception) {
-            editWeight.setError(
-                    getString(R.string.invalid_weight)
-            );
-            editWeight.requestFocus();
-            return;
-        }
-
         String date = editDate.getText() == null
                 ? ""
                 : editDate.getText().toString();
@@ -344,111 +386,19 @@ public class AddWeightActivity extends AppCompatActivity {
                 ? ""
                 : editTime.getText().toString();
 
-        int mood = Math.round(sliderMood.getValue());
-
         String notes = editNotes.getText() == null
                 ? ""
                 : editNotes.getText().toString().trim();
 
-        if (editMode) {
-            updateExistingWeighIn(
-                    weight,
-                    date,
-                    time,
-                    mood,
-                    notes
-            );
-        } else {
-            createNewWeighIn(
-                    weight,
-                    date,
-                    time,
-                    mood,
-                    notes
-            );
-        }
-    }
-
-    /**
-     * Updates an existing weigh-in in the SQLite database.
-     */
-    private void updateExistingWeighIn(
-            double weight,
-            String date,
-            String time,
-            int mood,
-            String notes
-    ) {
-        boolean updated = weightManagementService.updateWeighIn(
+        viewModel.saveWeighIn(
+                currentUserId,
+                editMode,
                 weighInId,
-                currentUserId,
-                weight,
+                weightText,
                 date,
                 time,
-                mood,
+                Math.round(sliderMood.getValue()),
                 notes
         );
-
-        if (updated) {
-            sendGoalSmsIfNeeded();
-            Toast.makeText(
-                    AddWeightActivity.this,
-                    R.string.weigh_in_updated,
-                    Toast.LENGTH_SHORT
-            ).show();
-
-            finish();
-        } else {
-            Toast.makeText(
-                    AddWeightActivity.this,
-                    R.string.weigh_in_update_failed,
-                    Toast.LENGTH_SHORT
-            ).show();
-        }
-    }
-
-    /**
-     * Saves a new weigh-in and checks whether it triggered the user's goal.
-     */
-    private void createNewWeighIn(
-            double weight,
-            String date,
-            String time,
-            int mood,
-            String notes
-    ) {
-        long result = weightManagementService.addWeighIn(
-                currentUserId,
-                weight,
-                date,
-                time,
-                mood,
-                notes
-        );
-
-        if (result != -1) {
-            sendGoalSmsIfNeeded();
-
-            Toast.makeText(
-                    AddWeightActivity.this,
-                    R.string.weigh_in_saved,
-                    Toast.LENGTH_SHORT
-            ).show();
-
-            finish();
-        } else {
-            Toast.makeText(
-                    AddWeightActivity.this,
-                    R.string.weigh_in_save_failed,
-                    Toast.LENGTH_SHORT
-            ).show();
-        }
-    }
-
-    /**
-     * Evaluates achievements through the shared notification handler.
-     */
-    private void sendGoalSmsIfNeeded() {
-        goalNotificationService.checkAndNotify(currentUserId);
     }
 }

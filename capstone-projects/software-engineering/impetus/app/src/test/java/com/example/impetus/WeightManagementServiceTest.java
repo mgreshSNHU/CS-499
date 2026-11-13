@@ -4,6 +4,9 @@ import org.junit.Test;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import static org.junit.Assert.assertFalse;
 
@@ -85,6 +88,167 @@ public class WeightManagementServiceTest {
         assertEquals(
                 100,
                 service.calculateProgressPercent(200.0, 200.0, 200.0)
+        );
+    }
+
+    @Test
+    public void totalChangeDistinguishesLossAndGain() {
+        assertEquals(
+                -10.0,
+                service.calculateTotalChange(250.0, 240.0),
+                0.0001
+        );
+
+        assertEquals(
+                5.0,
+                service.calculateTotalChange(250.0, 255.0),
+                0.0001
+        );
+    }
+
+    @Test
+    public void emptyAndSingleEntryHistoriesHaveNoWeeklyChange() {
+        assertEquals(
+                0.0,
+                service.calculateWeeklyChange(
+                        Collections.emptyList(),
+                        Locale.US
+                ),
+                0.0001
+        );
+
+        assertEquals(
+                0.0,
+                service.calculateWeeklyChange(
+                        Collections.singletonList(
+                                statisticsEntry(
+                                        1L, "Nov 10, 2026", 240.0
+                                )
+                        ),
+                        Locale.US
+                ),
+                0.0001
+        );
+
+        assertEquals(
+                0,
+                service.calculateTrackingStreak(
+                        Collections.emptyList(),
+                        Locale.US
+                )
+        );
+    }
+
+    @Test
+    public void weeklyChangeUsesNearestEntryAtLeastSevenDaysEarlier() {
+        assertEquals(
+                -5.0,
+                service.calculateWeeklyChange(
+                        Arrays.asList(
+                                statisticsEntry(4L, "Nov 1, 2026", 250.0),
+                                statisticsEntry(2L, "Nov 9, 2026", 241.0),
+                                statisticsEntry(3L, "Nov 3, 2026", 245.0),
+                                statisticsEntry(1L, "Nov 10, 2026", 240.0)
+                        ),
+                        Locale.US
+                ),
+                0.0001
+        );
+    }
+
+    @Test
+    public void weeklyChangeFallsBackToEarliestAvailableEntry() {
+        assertEquals(
+                -3.0,
+                service.calculateWeeklyChange(
+                        Arrays.asList(
+                                statisticsEntry(1L, "Nov 10, 2026", 240.0),
+                                statisticsEntry(2L, "Nov 8, 2026", 243.0)
+                        ),
+                        Locale.US
+                ),
+                0.0001
+        );
+    }
+
+    @Test
+    public void streakCountsDistinctConsecutiveDaysAndStopsAtGap() {
+        assertEquals(
+                3,
+                service.calculateTrackingStreak(
+                        Arrays.asList(
+                                statisticsEntry(1L, "Nov 10, 2026", 240.0),
+                                statisticsEntry(2L, "Nov 10, 2026", 241.0),
+                                statisticsEntry(3L, "Nov 9, 2026", 242.0),
+                                statisticsEntry(4L, "Nov 8, 2026", 243.0),
+                                statisticsEntry(5L, "Nov 6, 2026", 245.0)
+                        ),
+                        Locale.US
+                )
+        );
+    }
+
+    @Test
+    public void weeklyChangeUsesCalendarDaysAcrossDaylightSaving() {
+        TimeZone originalTimeZone = TimeZone.getDefault();
+
+        try {
+            TimeZone.setDefault(
+                    TimeZone.getTimeZone("America/New_York")
+            );
+
+            assertEquals(
+                    -5.0,
+                    service.calculateWeeklyChange(
+                            Arrays.asList(
+                                    statisticsEntry(
+                                            1L, "Mar 15, 2026", 240.0
+                                    ),
+                                    statisticsEntry(
+                                            2L, "Mar 8, 2026", 245.0
+                                    ),
+                                    statisticsEntry(
+                                            3L, "Mar 1, 2026", 250.0
+                                    )
+                            ),
+                            Locale.US
+                    ),
+                    0.0001
+            );
+        } finally {
+            TimeZone.setDefault(originalTimeZone);
+        }
+    }
+
+    @Test
+    public void unreadableTimestampsAreExcludedFromDateStatistics() {
+        java.util.List<WeighInEntry> entries = Arrays.asList(
+                statisticsEntry(1L, "Nov 10, 2026", 240.0),
+                statisticsEntry(2L, "invalid date", 300.0)
+        );
+
+        assertEquals(
+                0.0,
+                service.calculateWeeklyChange(entries, Locale.US),
+                0.0001
+        );
+
+        assertEquals(
+                1,
+                service.calculateTrackingStreak(entries, Locale.US)
+        );
+
+        // Calculations must not remove records from the supplied list.
+        assertEquals(2, entries.size());
+    }
+
+    private WeighInEntry statisticsEntry(
+            long id,
+            String date,
+            double weight
+    ) {
+        return new WeighInEntry(
+                id, date, "12:00 PM", weight, 5, ""
         );
     }
 

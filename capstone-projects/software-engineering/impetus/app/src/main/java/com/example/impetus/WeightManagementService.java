@@ -1,6 +1,12 @@
 package com.example.impetus;
 
 import java.util.List;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Coordinates weight validation and weigh-in storage independently
@@ -180,6 +186,119 @@ public class WeightManagementService {
                 userId,
                 expectedGoalWeight
         );
+    }
+
+    /**
+     * Calculates current weight minus starting weight.
+     * A negative result represents weight loss.
+     */
+    public double calculateTotalChange(
+            double startingWeight,
+            double currentWeight
+    ) {
+        requireValidWeight(startingWeight);
+        requireValidWeight(currentWeight);
+
+        return currentWeight - startingWeight;
+    }
+
+    /**
+     * Compares the latest weight with the nearest entry at least
+     * seven calendar days earlier. Falls back to the earliest entry.
+     */
+    public double calculateWeeklyChange(
+            List<WeighInEntry> entries,
+            Locale locale
+    ) {
+        List<WeighInEntry> ordered =
+                getReadableEntriesNewestFirst(entries, locale);
+
+        if (ordered.size() < 2) {
+            return 0.0;
+        }
+
+        WeighInEntry latest = ordered.get(0);
+
+        LocalDate latestDate =
+                WeighInChronology.parseTimestamp(latest, locale)
+                        .toLocalDate();
+
+        WeighInEntry comparison = ordered.get(ordered.size() - 1);
+
+        for (int index = 1; index < ordered.size(); index++) {
+            WeighInEntry candidate = ordered.get(index);
+
+            LocalDate candidateDate =
+                    WeighInChronology.parseTimestamp(candidate, locale)
+                            .toLocalDate();
+
+            if (ChronoUnit.DAYS.between(candidateDate, latestDate) >= 7) {
+                comparison = candidate;
+                break;
+            }
+        }
+
+        return calculateTotalChange(
+                comparison.getWeight(),
+                latest.getWeight()
+        );
+    }
+
+    /**
+     * Counts distinct consecutive calendar days ending on the
+     * latest readable recorded day.
+     */
+    public int calculateTrackingStreak(
+            List<WeighInEntry> entries,
+            Locale locale
+    ) {
+        List<WeighInEntry> ordered =
+                getReadableEntriesNewestFirst(entries, locale);
+
+        if (ordered.isEmpty()) {
+            return 0;
+        }
+
+        Set<LocalDate> recordedDays = new HashSet<>();
+
+        for (WeighInEntry entry : ordered) {
+            recordedDays.add(
+                    WeighInChronology.parseTimestamp(entry, locale)
+                            .toLocalDate()
+            );
+        }
+
+        LocalDate day =
+                WeighInChronology.parseTimestamp(ordered.get(0), locale)
+                        .toLocalDate();
+
+        int streak = 0;
+
+        while (recordedDays.contains(day)) {
+            streak++;
+            day = day.minusDays(1);
+        }
+
+        return streak;
+    }
+
+    /**
+     * Excludes unreadable timestamps from date-based statistics.
+     * The original records remain stored and available for correction.
+     */
+    private List<WeighInEntry> getReadableEntriesNewestFirst(
+            List<WeighInEntry> entries,
+            Locale locale
+    ) {
+        List<WeighInEntry> readable = new ArrayList<>();
+
+        for (WeighInEntry entry : entries) {
+            if (WeighInChronology.parseTimestamp(entry, locale) != null) {
+                readable.add(entry);
+            }
+        }
+
+        return WeighInChronology.newestFirst(readable, locale);
     }
 
     private void requireValidWeight(double weight) {

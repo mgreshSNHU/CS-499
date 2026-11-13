@@ -321,10 +321,16 @@ public class DashboardActivity extends AppCompatActivity {
                     currentEntry.getWeight();
 
             double weeklyChange =
-                    calculateWeeklyChange(entries);
+                    weightManagementService.calculateWeeklyChange(
+                            entries,
+                            Locale.getDefault()
+                    );
 
             int trackingStreak =
-                    calculateTrackingStreak(entries);
+                    weightManagementService.calculateTrackingStreak(
+                            entries,
+                            Locale.getDefault()
+                    );
 
             textCurrentWeight.setText(
                     getString(
@@ -502,133 +508,6 @@ public class DashboardActivity extends AppCompatActivity {
         }
 
         textProfileInitials.setText(initials);
-    }
-
-    /**
-     * Calculates the user's weight change over approximately seven days.
-     */
-    private double calculateWeeklyChange(
-            List<WeighInEntry> entries
-    ) {
-        if (entries.size() < 2) {
-            return 0.0;
-        }
-
-        SimpleDateFormat format =
-                new SimpleDateFormat(
-                        "MMM d, yyyy",
-                        Locale.getDefault()
-                );
-
-        Date newestDate;
-
-        try {
-            newestDate =
-                    format.parse(entries.get(0).getDate());
-        } catch (ParseException exception) {
-            return 0.0;
-        }
-
-        if (newestDate == null) {
-            return 0.0;
-        }
-
-        WeighInEntry newestEntry =
-                entries.get(0);
-
-        WeighInEntry comparisonEntry = null;
-
-        for (WeighInEntry entry : entries) {
-            try {
-                Date entryDate =
-                        format.parse(entry.getDate());
-
-                if (entryDate == null) {
-                    continue;
-                }
-
-                long differenceMs =
-                        newestDate.getTime()
-                                - entryDate.getTime();
-
-                long differenceDays =
-                        TimeUnit.MILLISECONDS.toDays(
-                                differenceMs
-                        );
-
-                if (differenceDays >= 7) {
-                    comparisonEntry = entry;
-                    break;
-                }
-
-            } catch (ParseException ignored) {
-                // Ignore malformed dates and continue searching.
-            }
-        }
-
-        if (comparisonEntry == null) {
-            comparisonEntry =
-                    entries.get(entries.size() - 1);
-        }
-
-        return newestEntry.getWeight()
-                - comparisonEntry.getWeight();
-    }
-
-    /**
-     * Calculates the number of consecutive calendar days containing
-     * at least one weigh-in.
-     */
-    private int calculateTrackingStreak(
-            List<WeighInEntry> entries
-    ) {
-        if (entries.isEmpty()) {
-            return 0;
-        }
-
-        SimpleDateFormat format =
-                new SimpleDateFormat(
-                        "MMM d, yyyy",
-                        Locale.getDefault()
-                );
-
-        Set<Long> uniqueDays =
-                new HashSet<>();
-
-        for (WeighInEntry entry : entries) {
-            try {
-                Date date =
-                        format.parse(entry.getDate());
-
-                if (date != null) {
-                    uniqueDays.add(
-                            TimeUnit.MILLISECONDS.toDays(
-                                    date.getTime()
-                            )
-                    );
-                }
-
-            } catch (ParseException ignored) {
-                // Ignore malformed dates when calculating the streak.
-            }
-        }
-
-        if (uniqueDays.isEmpty()) {
-            return 0;
-        }
-
-        long mostRecentDay =
-                Collections.max(uniqueDays);
-
-        int streak = 0;
-        long day = mostRecentDay;
-
-        while (uniqueDays.contains(day)) {
-            streak++;
-            day--;
-        }
-
-        return streak;
     }
 
     /**
