@@ -224,6 +224,31 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
+     * Updates username and phone number together in one statement.
+     * Duplicate usernames raise SQLiteConstraintException.
+     */
+    public boolean updateProfile(
+            long userId,
+            String username,
+            String phoneNumber
+    ) {
+        SQLiteDatabase db = getWritableDatabase();
+
+        ContentValues values = new ContentValues();
+        values.put(USERNAME, username);
+        values.put(PHONE_NUMBER, phoneNumber);
+
+        int rowsUpdated = db.update(
+                TABLE_USERS,
+                values,
+                USER_ID + " = ?",
+                new String[]{String.valueOf(userId)}
+        );
+
+        return rowsUpdated == 1;
+    }
+
+    /**
      * Returns the username associated with the specified user ID.
      */
     public String getUsername(long userId) {

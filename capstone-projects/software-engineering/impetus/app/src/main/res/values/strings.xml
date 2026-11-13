@@ -99,6 +99,10 @@
     <string name="dashboard_delete_failed">Unable to delete the weight entry. Please try again.</string>
     <string name="weight_history_load_failed">Unable to refresh weight history. Please try again.</string>
     <string name="weight_history_delete_failed">Unable to delete the weight entry. Please try again.</string>
+    <string name="settings_load_failed">Unable to load your settings. Reopen Settings to try again.</string>
+    <string name="settings_save_failed">Unable to save your settings. Please try again.</string>
+    <string name="settings_goal_check_failed">Your goal was saved, but achievement checking could not be completed.</string>
+    <string name="settings_saved_refresh_failed">Your changes were saved, but Settings could not refresh. Reopen Settings to reload.</string>
 
     <!-- Progress -->
     <string name="progress_title">Progress</string>

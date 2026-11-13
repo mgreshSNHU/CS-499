@@ -22,6 +22,8 @@ public final class ImpetusDependencies {
 
     private final AuthenticationService authenticationService;
 
+    private final SettingsService settingsService;
+
     private final WeightManagementService weightManagementService;
     private final GoalNotificationService goalNotificationService;
 
@@ -34,7 +36,10 @@ public final class ImpetusDependencies {
         DatabaseHelper databaseHelper =
                 new DatabaseHelper(applicationContext);
 
-        userRepository = new SQLiteUserRepository(databaseHelper);
+        SQLiteUserRepository sqliteUserRepository =
+                new SQLiteUserRepository(databaseHelper);
+
+        userRepository = sqliteUserRepository;
 
         authenticationService =
                 new AuthenticationService(userRepository);
@@ -44,6 +49,11 @@ public final class ImpetusDependencies {
 
         weightManagementService =
                 new WeightManagementService(weightRepository);
+
+        settingsService = new SettingsService(
+                sqliteUserRepository,
+                weightManagementService
+        );
 
         goalNotificationService = new GoalNotificationService(
                 applicationContext,
@@ -77,6 +87,33 @@ public final class ImpetusDependencies {
                         new LoginViewModel(
                                 authenticationService,
                                 databaseExecutor
+                        )
+                ));
+            }
+        };
+    }
+
+    public ViewModelProvider.Factory settingsViewModelFactory(
+            long userId
+    ) {
+        return new ViewModelProvider.Factory() {
+            @NonNull
+            @Override
+            public <T extends ViewModel> T create(
+                    @NonNull Class<T> modelClass
+            ) {
+                if (!modelClass.equals(SettingsViewModel.class)) {
+                    throw new IllegalArgumentException(
+                            "Unsupported ViewModel: " + modelClass.getName()
+                    );
+                }
+
+                return Objects.requireNonNull(modelClass.cast(
+                        new SettingsViewModel(
+                                settingsService,
+                                goalNotificationService::checkAndNotify,
+                                databaseExecutor,
+                                userId
                         )
                 ));
             }

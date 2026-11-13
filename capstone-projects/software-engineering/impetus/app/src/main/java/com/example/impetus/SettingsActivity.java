@@ -12,6 +12,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -31,10 +32,9 @@ public class SettingsActivity extends AppCompatActivity {
     private static final String KEY_SMS_ENABLED = "sms_enabled";
 
     // Database and user session
-    private DatabaseHelper databaseHelper;
-    private WeightManagementService weightManagementService;
-    private GoalNotificationService goalNotificationService;
     private long currentUserId;
+    private SettingsViewModel viewModel;
+    private SettingsService.Data settingsData;
 
     // Settings display controls
     private TextView textGoalWeight;
@@ -45,18 +45,6 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
-
-        databaseHelper = new DatabaseHelper(this);
-
-        weightManagementService = new WeightManagementService(
-                new SQLiteWeightRepository(databaseHelper)
-        );
-
-        goalNotificationService = new GoalNotificationService(
-                this,
-                databaseHelper,
-                weightManagementService
-        );
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -80,9 +68,74 @@ public class SettingsActivity extends AppCompatActivity {
         setupLogoutButton();
         setupBottomNavigation();
 
-        updateGoalWeightDisplay();
+        setupViewModel();
         updateSmsStatus();
-        updateProfileSummary();
+    }
+
+    /**
+     * Displays loaded settings and reports operation results.
+     */
+    private void setupViewModel() {
+        viewModel = new ViewModelProvider(
+                this,
+                ImpetusDependencies.get(this)
+                        .settingsViewModelFactory(currentUserId)
+        ).get(SettingsViewModel.class);
+
+        viewModel.getState().observe(this, state -> {
+            if (state == null) {
+                return;
+            }
+
+            boolean editable = !state.busy && state.data != null;
+
+            findViewById(R.id.cardGoalWeight).setEnabled(editable);
+            findViewById(R.id.cardProfile).setEnabled(editable);
+
+            if (state.data != null) {
+                settingsData = state.data;
+
+                updateGoalWeightDisplay(state.data);
+                updateProfileSummary(state.data);
+            }
+
+            if (state.notice != SettingsViewModel.Notice.NONE) {
+                int message = settingsNoticeMessage(state.notice);
+
+                viewModel.clearNotice();
+
+                Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
+    }
+
+    private int settingsNoticeMessage(SettingsViewModel.Notice notice) {
+        switch (notice) {
+            case INVALID_GOAL:
+                return R.string.invalid_weight;
+
+            case USERNAME_REQUIRED:
+                return R.string.username_required;
+
+            case USERNAME_EXISTS:
+                return R.string.username_exists;
+
+            case LOAD_FAILED:
+                return R.string.settings_load_failed;
+
+            case GOAL_CHECK_FAILED:
+                return R.string.settings_goal_check_failed;
+
+            case SAVED_REFRESH_FAILED:
+                return R.string.settings_saved_refresh_failed;
+
+            default:
+                return R.string.settings_save_failed;
+        }
     }
 
     /**
@@ -111,6 +164,10 @@ public class SettingsActivity extends AppCompatActivity {
      * Displays the goal-weight editing dialog.
      */
     private void showGoalWeightDialog() {
+        if (settingsData == null) {
+            return;
+        }
+
         EditText input = new EditText(this);
 
         input.setInputType(
@@ -118,8 +175,7 @@ public class SettingsActivity extends AppCompatActivity {
                         | InputType.TYPE_NUMBER_FLAG_DECIMAL
         );
 
-        double currentGoal =
-                databaseHelper.getGoalWeight(currentUserId);
+        double currentGoal = settingsData.goalWeight;
 
         if (currentGoal > 0) {
             input.setText(
@@ -154,42 +210,19 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     /**
-     * Validates the goal, saves it, and evaluates existing progress.
+     * Submits goal input for validation and background persistence.
      */
     private void saveGoalWeight(EditText input) {
-        String value = input.getText().toString().trim();
-
-        final double goalWeight;
-
-        try {
-            goalWeight = weightManagementService.validateWeight(value);
-        } catch (IllegalArgumentException exception) {
-            android.widget.Toast.makeText(
-                    this,
-                    R.string.invalid_weight,
-                    android.widget.Toast.LENGTH_SHORT
-            ).show();
-
-            return;
-        }
-
-        boolean updated = databaseHelper.updateGoalWeight(
-                currentUserId,
-                goalWeight
+        viewModel.saveGoal(
+                input.getText().toString()
         );
-
-        if (updated) {
-            updateGoalWeightDisplay();
-            goalNotificationService.checkAndNotify(currentUserId);
-        }
     }
 
     /**
      * Updates the goal-weight value displayed on the Settings screen.
      */
-    private void updateGoalWeightDisplay() {
-        double goalWeight =
-                databaseHelper.getGoalWeight(currentUserId);
+    private void updateGoalWeightDisplay(SettingsService.Data data) {
+        double goalWeight = data.goalWeight;
 
         if (goalWeight > 0) {
             textGoalWeight.setText(
@@ -282,6 +315,10 @@ public class SettingsActivity extends AppCompatActivity {
      * Displays the profile editing dialog.
      */
     private void showProfileDialog() {
+        if (settingsData == null) {
+            return;
+        }
+
         LinearLayout container =
                 new LinearLayout(this);
 
@@ -321,11 +358,8 @@ public class SettingsActivity extends AppCompatActivity {
                 InputType.TYPE_CLASS_PHONE
         );
 
-        String currentUsername =
-                databaseHelper.getUsername(currentUserId);
-
-        String currentPhone =
-                databaseHelper.getPhoneNumber(currentUserId);
+        String currentUsername = settingsData.username;
+        String currentPhone = settingsData.phoneNumber;
 
         usernameInput.setText(currentUsername);
         phoneInput.setText(currentPhone);
@@ -349,59 +383,24 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     /**
-     * Validates and saves the user's profile information.
+     * Submits profile input for validation and background persistence.
      */
     private void saveProfile(
             EditText usernameInput,
             EditText phoneInput
     ) {
-        String username =
-                usernameInput.getText()
-                        .toString()
-                        .trim();
-
-        String phoneNumber =
-                phoneInput.getText()
-                        .toString()
-                        .trim();
-
-        if (username.isEmpty()) {
-            return;
-        }
-
-        boolean usernameUpdated =
-                databaseHelper.updateUsername(
-                        currentUserId,
-                        username
-                );
-
-        if (!usernameUpdated) {
-            Toast.makeText(
-                    SettingsActivity.this,
-                    R.string.username_exists,
-                    Toast.LENGTH_SHORT
-            ).show();
-
-            return;
-        }
-
-        databaseHelper.updatePhoneNumber(
-                currentUserId,
-                phoneNumber
+        viewModel.saveProfile(
+                usernameInput.getText().toString(),
+                phoneInput.getText().toString()
         );
-
-        updateProfileSummary();
     }
 
     /**
      * Updates the summary shown beneath the Profile setting.
      */
-    private void updateProfileSummary() {
-        String username =
-                databaseHelper.getUsername(currentUserId);
-
-        String phoneNumber =
-                databaseHelper.getPhoneNumber(currentUserId);
+    private void updateProfileSummary(SettingsService.Data data) {
+        String username = data.username;
+        String phoneNumber = data.phoneNumber;
 
         if (phoneNumber.isEmpty()) {
             textProfileSummary.setText(username);
@@ -520,13 +519,9 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
 
-        if (databaseHelper == null
-                || currentUserId == -1) {
-            return;
+        if (viewModel != null) {
+            viewModel.refresh();
+            updateSmsStatus();
         }
-
-        updateGoalWeightDisplay();
-        updateSmsStatus();
-        updateProfileSummary();
     }
 }
