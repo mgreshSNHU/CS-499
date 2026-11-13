@@ -283,6 +283,30 @@ public class WeightManagementService {
     }
 
     /**
+     * Returns user-owned weigh-ins in the repository's newest-first order.
+     */
+    public List<WeighInEntry> getWeighInsForUser(long userId) {
+        if (userId <= 0) {
+            throw new IllegalArgumentException(
+                    "A valid user ID is required."
+            );
+        }
+
+        return weightRepository.getWeighInsForUser(userId);
+    }
+
+    /**
+     * Deletes a weigh-in only within the specified user's records.
+     */
+    public boolean deleteWeighIn(long weighInId, long userId) {
+        if (weighInId <= 0 || userId <= 0) {
+            return false;
+        }
+
+        return weightRepository.deleteWeighIn(weighInId, userId);
+    }
+
+    /**
      * Excludes unreadable timestamps from date-based statistics.
      * The original records remain stored and available for correction.
      */

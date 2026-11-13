@@ -95,6 +95,8 @@
     <string name="weigh_in_update_failed">Unable to update weigh-in</string>
     <string name="weigh_in_save_failed">Unable to save weigh-in</string>
     <string name="achievement_check_failed">Your weight was saved, but the goal achievement check could not be completed.</string>
+    <string name="dashboard_load_failed">Unable to refresh the dashboard. Please try again.</string>
+    <string name="dashboard_delete_failed">Unable to delete the weight entry. Please try again.</string>
 
     <!-- Progress -->
     <string name="progress_title">Progress</string>

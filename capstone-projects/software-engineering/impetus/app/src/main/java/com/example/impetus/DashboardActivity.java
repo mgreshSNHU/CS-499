@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
+import androidx.lifecycle.ViewModelProvider;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -39,20 +41,14 @@ public class DashboardActivity extends AppCompatActivity {
             new ArrayList<>();
 
     private WeighInAdapter weighInAdapter;
-    private DatabaseHelper databaseHelper;
-    private WeightManagementService weightManagementService;
+
+    private DashboardViewModel viewModel;
     private long currentUserId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_dashboard);
-
-        databaseHelper = new DatabaseHelper(this);
-
-        weightManagementService = new WeightManagementService(
-                new SQLiteWeightRepository(databaseHelper)
-        );
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -75,8 +71,7 @@ public class DashboardActivity extends AppCompatActivity {
         setupProfileButton();
         setupBottomNavigation();
 
-        updateUserProfile();
-        updateDashboardSummary();
+        setupViewModel();
     }
 
     /**
@@ -86,8 +81,6 @@ public class DashboardActivity extends AppCompatActivity {
     private void setupRecentWeighIns() {
         RecyclerView recyclerView =
                 findViewById(R.id.recyclerRecentWeighIns);
-
-        refreshRecentWeighIns();
 
         weighInAdapter = new WeighInAdapter(
                 weighInEntries,
@@ -107,22 +100,6 @@ public class DashboardActivity extends AppCompatActivity {
 
         recyclerView.setAdapter(weighInAdapter);
         recyclerView.setNestedScrollingEnabled(false);
-    }
-
-    /**
-     * Reloads the three most recent weigh-ins from the database.
-     */
-    private void refreshRecentWeighIns() {
-        weighInEntries.clear();
-
-        List<WeighInEntry> allEntries =
-                databaseHelper.getWeighInsForUser(currentUserId);
-
-        int limit = Math.min(3, allEntries.size());
-
-        weighInEntries.addAll(
-                allEntries.subList(0, limit)
-        );
     }
 
     /**
@@ -146,22 +123,67 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     /**
-     * Deletes a weigh-in and reloads the three most recent entries.
+     * Requests deletion through the ViewModel.
+     */
+    private void deleteWeighIn(int position) {
+        DashboardViewModel.UiState current =
+                viewModel.getState().getValue();
+
+        if (current == null
+                || current.busy
+                || position < 0
+                || position >= weighInEntries.size()) {
+            return;
+        }
+
+        viewModel.deleteWeighIn(
+                weighInEntries.get(position).getId()
+        );
+    }
+
+    /**
+     * Renders dashboard snapshots and reports operation failures.
      */
     @SuppressLint("NotifyDataSetChanged")
-    private void deleteWeighIn(int position) {
-        WeighInEntry entry = weighInEntries.get(position);
+    private void setupViewModel() {
+        viewModel = new ViewModelProvider(
+                this,
+                ImpetusDependencies.get(this)
+                        .dashboardViewModelFactory(currentUserId)
+        ).get(DashboardViewModel.class);
 
-        boolean deleted = databaseHelper.deleteWeighIn(
-                entry.getId(),
-                currentUserId
-        );
+        viewModel.getState().observe(this, state -> {
+            if (state == null) {
+                return;
+            }
 
-        if (deleted) {
-            refreshRecentWeighIns();
-            weighInAdapter.notifyDataSetChanged();
-            updateDashboardSummary();
-        }
+            findViewById(R.id.fabAddWeight)
+                    .setEnabled(!state.busy);
+
+            if (state.data != null) {
+                weighInEntries.clear();
+                weighInEntries.addAll(state.data.recentEntries);
+                weighInAdapter.notifyDataSetChanged();
+
+                updateDashboardSummary(state.data);
+                updateUserProfile(state.data);
+            }
+
+            if (state.error != DashboardViewModel.Error.NONE) {
+                int message = state.error
+                        == DashboardViewModel.Error.DELETE_FAILED
+                        ? R.string.dashboard_delete_failed
+                        : R.string.dashboard_load_failed;
+
+                viewModel.clearError();
+
+                Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
     }
 
     /**
@@ -266,220 +288,110 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     /**
-     * Updates all database-driven statistics displayed on the dashboard.
+     * Displays values prepared by the ViewModel and services.
      */
-    private void updateDashboardSummary() {
+    private void updateDashboardSummary(DashboardData data) {
         TextView textCurrentWeight =
                 findViewById(R.id.textDashboardCurrentWeight);
-
         TextView textGoalWeight =
                 findViewById(R.id.textDashboardGoalWeight);
-
         TextView textRemainingWeight =
                 findViewById(R.id.textDashboardRemainingWeight);
-
         TextView textProgressPercent =
                 findViewById(R.id.textDashboardProgressPercent);
-
         TextView textWeeklyChange =
                 findViewById(R.id.textDashboardWeeklyChange);
-
         TextView textTrackingStreak =
                 findViewById(R.id.textDashboardTrackingStreak);
-
         TextView textMood =
                 findViewById(R.id.textDashboardMood);
 
         CircularProgressIndicator circularProgress =
                 findViewById(R.id.circularGoalProgress);
-
         LinearProgressIndicator linearProgress =
                 findViewById(R.id.linearGoalProgress);
 
-        List<WeighInEntry> entries =
-                databaseHelper.getWeighInsForUser(currentUserId);
+        textGoalWeight.setText(
+                data.goalWeight > 0
+                        ? getString(
+                        R.string.weight_with_unit_format,
+                        data.goalWeight
+                )
+                        : getString(R.string.not_set)
+        );
 
-        double goalWeight =
-                databaseHelper.getGoalWeight(currentUserId);
-
-        updateGoalReachedBanner(entries);
-
-        if (entries.isEmpty()) {
+        if (data.currentEntry == null) {
             textCurrentWeight.setText(R.string.not_available);
             textRemainingWeight.setText(R.string.not_available);
             textMood.setText(R.string.not_available);
             textWeeklyChange.setText(R.string.not_available);
             textTrackingStreak.setText(R.string.not_available);
-            textProgressPercent.setText(R.string.zero_percent);
-
-            circularProgress.setProgress(0);
-            linearProgress.setProgress(0);
         } else {
-            WeighInEntry currentEntry = entries.get(0);
-
-            double currentWeight =
-                    currentEntry.getWeight();
-
-            double weeklyChange =
-                    weightManagementService.calculateWeeklyChange(
-                            entries,
-                            Locale.getDefault()
-                    );
-
-            int trackingStreak =
-                    weightManagementService.calculateTrackingStreak(
-                            entries,
-                            Locale.getDefault()
-                    );
-
             textCurrentWeight.setText(
                     getString(
                             R.string.weight_number_format,
-                            currentWeight
+                            data.currentEntry.getWeight()
                     )
             );
 
             textMood.setText(
                     getString(
                             R.string.mood_score_format,
-                            currentEntry.getMood()
+                            data.currentEntry.getMood()
                     )
             );
 
             textWeeklyChange.setText(
                     getString(
                             R.string.weight_change_format,
-                            weeklyChange
+                            data.weeklyChange
                     )
             );
 
             textTrackingStreak.setText(
                     getResources().getQuantityString(
                             R.plurals.tracking_streak_days,
-                            trackingStreak,
-                            trackingStreak
+                            data.trackingStreak,
+                            data.trackingStreak
                     )
             );
 
-            updateGoalProgress(
-                    entries,
-                    currentWeight,
-                    goalWeight,
-                    textRemainingWeight,
-                    textProgressPercent,
-                    circularProgress,
-                    linearProgress
-            );
-        }
-
-        if (goalWeight > 0) {
-            textGoalWeight.setText(
-                    getString(
+            textRemainingWeight.setText(
+                    data.goalWeight > 0
+                            ? getString(
                             R.string.weight_with_unit_format,
-                            goalWeight
+                            data.remainingWeight
                     )
+                            : getString(R.string.not_available)
             );
-        } else {
-            textGoalWeight.setText(R.string.not_set);
         }
-    }
-
-    /**
-     * Calculates and displays progress between the starting weight
-     * and the user's goal weight.
-     */
-    /**
-     * Displays progress calculated by the weight-management service.
-     */
-    private void updateGoalProgress(
-            List<WeighInEntry> entries,
-            double currentWeight,
-            double goalWeight,
-            TextView textRemainingWeight,
-            TextView textProgressPercent,
-            CircularProgressIndicator circularProgress,
-            LinearProgressIndicator linearProgress
-    ) {
-        if (goalWeight <= 0) {
-            textRemainingWeight.setText(R.string.not_available);
-            textProgressPercent.setText(R.string.zero_percent);
-
-            circularProgress.setProgress(0);
-            linearProgress.setProgress(0);
-            return;
-        }
-
-        double remaining =
-                weightManagementService.calculateRemainingWeight(
-                        currentWeight,
-                        goalWeight
-                );
-
-        double startingWeight =
-                entries.get(entries.size() - 1).getWeight();
-
-        int progress =
-                weightManagementService.calculateProgressPercent(
-                        startingWeight,
-                        currentWeight,
-                        goalWeight
-                );
-
-        textRemainingWeight.setText(
-                getString(
-                        R.string.weight_with_unit_format,
-                        remaining
-                )
-        );
 
         textProgressPercent.setText(
                 getString(
                         R.string.percent_format,
-                        progress
+                        data.progressPercent
                 )
         );
 
-        circularProgress.setProgress(progress);
-        linearProgress.setProgress(progress);
-    }
+        circularProgress.setProgress(data.progressPercent);
+        linearProgress.setProgress(data.progressPercent);
 
-    /**
-     * Shows the achievement banner when the user's latest weight
-     * is at or below the configured goal weight.
-     */
-    private void updateGoalReachedBanner(
-            List<WeighInEntry> entries
-    ) {
-        View goalReachedCard =
-                findViewById(R.id.cardGoalReached);
-
-        double goalWeight =
-                databaseHelper.getGoalWeight(currentUserId);
-
-        boolean goalReached =
-                !entries.isEmpty()
-                        && weightManagementService.isGoalReached(
-                        entries.get(0).getWeight(),
-                        goalWeight
-                );
-
-        goalReachedCard.setVisibility(
-                goalReached ? View.VISIBLE : View.GONE
+        findViewById(R.id.cardGoalReached).setVisibility(
+                data.goalReached ? View.VISIBLE : View.GONE
         );
     }
 
     /**
      * Loads the user's name and generates initials for the profile avatar.
      */
-    private void updateUserProfile() {
+    private void updateUserProfile(DashboardData data) {
         TextView textUsername =
                 findViewById(R.id.textDashboardUsername);
 
         TextView textProfileInitials =
                 findViewById(R.id.textProfileInitials);
 
-        String username =
-                databaseHelper.getUsername(currentUserId);
+        String username = data.username.trim();
 
         if (username.isEmpty()) {
             textUsername.setText(R.string.welcome);
@@ -511,24 +423,14 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     /**
-     * Reloads database-backed content whenever the user returns
-     * to the dashboard.
+     * Refreshes dashboard data when returning to this screen.
      */
-    @SuppressLint("NotifyDataSetChanged")
     @Override
     protected void onResume() {
         super.onResume();
 
-        if (databaseHelper == null
-                || currentUserId == -1
-                || weighInAdapter == null) {
-            return;
+        if (viewModel != null) {
+            viewModel.refresh();
         }
-
-        refreshRecentWeighIns();
-        weighInAdapter.notifyDataSetChanged();
-
-        updateDashboardSummary();
-        updateUserProfile();
     }
 }

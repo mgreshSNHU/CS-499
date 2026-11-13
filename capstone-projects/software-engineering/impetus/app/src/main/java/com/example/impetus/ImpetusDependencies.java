@@ -6,8 +6,10 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.Locale;
 
 /**
  * Constructs shared application dependencies using application context.
@@ -15,6 +17,8 @@ import java.util.concurrent.Executors;
 public final class ImpetusDependencies {
 
     private static ImpetusDependencies instance;
+
+    private final UserRepository userRepository;
 
     private final WeightManagementService weightManagementService;
     private final GoalNotificationService goalNotificationService;
@@ -27,6 +31,8 @@ public final class ImpetusDependencies {
 
         DatabaseHelper databaseHelper =
                 new DatabaseHelper(applicationContext);
+
+        userRepository = new SQLiteUserRepository(databaseHelper);
 
         WeightRepository weightRepository =
                 new SQLiteWeightRepository(databaseHelper);
@@ -49,6 +55,34 @@ public final class ImpetusDependencies {
         return instance;
     }
 
+    public ViewModelProvider.Factory dashboardViewModelFactory(
+            long userId
+    ) {
+        return new ViewModelProvider.Factory() {
+            @NonNull
+            @Override
+            public <T extends ViewModel> T create(
+                    @NonNull Class<T> modelClass
+            ) {
+                if (!modelClass.equals(DashboardViewModel.class)) {
+                    throw new IllegalArgumentException(
+                            "Unsupported ViewModel: " + modelClass.getName()
+                    );
+                }
+
+                return Objects.requireNonNull(modelClass.cast(
+                        new DashboardViewModel(
+                                weightManagementService,
+                                userRepository,
+                                databaseExecutor,
+                                Locale.getDefault(),
+                                userId
+                        )
+                ));
+            }
+        };
+    }
+
     public ViewModelProvider.Factory addWeightViewModelFactory() {
         return new ViewModelProvider.Factory() {
             @NonNull
@@ -62,13 +96,13 @@ public final class ImpetusDependencies {
                     );
                 }
 
-                return modelClass.cast(
+                return Objects.requireNonNull(modelClass.cast(
                         new AddWeightViewModel(
                                 weightManagementService,
                                 goalNotificationService::checkAndNotify,
                                 databaseExecutor
                         )
-                );
+                ));
             }
         };
     }
