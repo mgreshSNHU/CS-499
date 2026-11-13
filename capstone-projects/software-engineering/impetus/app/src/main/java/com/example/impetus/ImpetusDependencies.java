@@ -20,6 +20,8 @@ public final class ImpetusDependencies {
 
     private final UserRepository userRepository;
 
+    private final AuthenticationService authenticationService;
+
     private final WeightManagementService weightManagementService;
     private final GoalNotificationService goalNotificationService;
 
@@ -33,6 +35,9 @@ public final class ImpetusDependencies {
                 new DatabaseHelper(applicationContext);
 
         userRepository = new SQLiteUserRepository(databaseHelper);
+
+        authenticationService =
+                new AuthenticationService(userRepository);
 
         WeightRepository weightRepository =
                 new SQLiteWeightRepository(databaseHelper);
@@ -53,6 +58,29 @@ public final class ImpetusDependencies {
         }
 
         return instance;
+    }
+
+    public ViewModelProvider.Factory loginViewModelFactory() {
+        return new ViewModelProvider.Factory() {
+            @NonNull
+            @Override
+            public <T extends ViewModel> T create(
+                    @NonNull Class<T> modelClass
+            ) {
+                if (!modelClass.equals(LoginViewModel.class)) {
+                    throw new IllegalArgumentException(
+                            "Unsupported ViewModel: " + modelClass.getName()
+                    );
+                }
+
+                return Objects.requireNonNull(modelClass.cast(
+                        new LoginViewModel(
+                                authenticationService,
+                                databaseExecutor
+                        )
+                ));
+            }
+        };
     }
 
     public ViewModelProvider.Factory dashboardViewModelFactory(

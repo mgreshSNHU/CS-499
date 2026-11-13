@@ -167,11 +167,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         values.put(USERNAME, username);
         values.put(PASSWORD, passwordHasher.hash(password));
 
-        return db.insert(
-                TABLE_USERS,
-                null,
-                values
-        );
+        try {
+            return db.insertOrThrow(
+                    TABLE_USERS,
+                    null,
+                    values
+            );
+        } catch (SQLiteConstraintException exception) {
+            return -1;
+        }
     }
 
     /**

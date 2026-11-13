@@ -41,6 +41,16 @@ public class DashboardViewModelTest {
                 public double getGoalWeight(long userId) {
                     return 200.0;
                 }
+
+                @Override
+                public long createUser(String username, String password) {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public long authenticateUser(String username, String password) {
+                    throw new UnsupportedOperationException();
+                }
             };
 
     @Test

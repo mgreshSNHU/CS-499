@@ -9,30 +9,23 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.textfield.TextInputEditText;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
 /**
- * Handles user authentication and account creation.
+ * Displays account input, observes authentication state,
+ * and navigates after successful authentication.
  */
 public class LoginActivity extends AppCompatActivity {
 
-    // Application preferences
     private static final String PREFS_NAME = "ImpetusPrefs";
     private static final String KEY_USER_ID = "user_id";
 
-    // Login controls
     private TextInputEditText editUsername;
     private TextInputEditText editPassword;
 
-    // Database
-    private DatabaseHelper databaseHelper;
-    private final ExecutorService authenticationExecutor =
-            Executors.newSingleThreadExecutor();
-    private boolean authenticationBusy;
+    private LoginViewModel viewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,25 +34,27 @@ public class LoginActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_login);
 
-        databaseHelper = new DatabaseHelper(this);
-
         setupWindowInsets();
-        initializeViews();
-        setupLoginButton();
-        setupCreateAccountButton();
+
+        editUsername = findViewById(R.id.editUsername);
+        editPassword = findViewById(R.id.editPassword);
+
+        findViewById(R.id.buttonLogin)
+                .setOnClickListener(view -> submit(false));
+
+        findViewById(R.id.buttonCreateAccount)
+                .setOnClickListener(view -> submit(true));
+
+        setupViewModel();
     }
 
-    /**
-     * Applies system bar spacing when edge-to-edge display is enabled.
-     */
     private void setupWindowInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main),
                 (view, insets) -> {
-                    Insets systemBars =
-                            insets.getInsets(
-                                    WindowInsetsCompat.Type.systemBars()
-                            );
+                    Insets systemBars = insets.getInsets(
+                            WindowInsetsCompat.Type.systemBars()
+                    );
 
                     view.setPadding(
                             systemBars.left,
@@ -74,186 +69,110 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     /**
-     * Initializes the controls used by the login screen.
+     * Observes the operation without owning its background execution.
      */
-    private void initializeViews() {
-        editUsername = findViewById(R.id.editUsername);
-        editPassword = findViewById(R.id.editPassword);
-    }
+    private void setupViewModel() {
+        viewModel = new ViewModelProvider(
+                this,
+                ImpetusDependencies.get(this).loginViewModelFactory()
+        ).get(LoginViewModel.class);
 
-    /**
-     * Configures authentication for existing users.
-     */
-    private void setupLoginButton() {
-        findViewById(R.id.buttonLogin)
-                .setOnClickListener(view -> loginUser());
-    }
+        viewModel.getState().observe(this, state -> {
+            if (state == null) {
+                return;
+            }
 
-    /**
-     * Validates credentials before starting background authentication.
-     */
-    private void loginUser() {
-        String username = getUsernameInput();
-        String password = getPasswordInput();
-
-        if (hasInvalidRequiredFields(username, password)) {
-            return;
-        }
-
-        submitAccountOperation(username, password, false);
-    }
-
-    /**
-     * Configures creation of new Impetus accounts.
-     */
-    private void setupCreateAccountButton() {
-        findViewById(R.id.buttonCreateAccount)
-                .setOnClickListener(view -> createAccount());
-    }
-
-    /**
-     * Validates credentials before starting background registration.
-     */
-    private void createAccount() {
-        String username = getUsernameInput();
-        String password = getPasswordInput();
-
-        if (hasInvalidRequiredFields(username, password)) {
-            return;
-        }
-
-        if (password.length() < 6) {
-            editPassword.setError(
-                    getString(R.string.password_too_short)
-            );
-            editPassword.requestFocus();
-            return;
-        }
-
-        submitAccountOperation(username, password, true);
-    }
-
-    /**
-     * Returns the trimmed username entered by the user.
-     */
-    private String getUsernameInput() {
-        return editUsername.getText() == null
-                ? ""
-                : editUsername.getText()
-                .toString()
-                .trim();
-    }
-
-    /**
-     * Returns the password entered by the user.
-     */
-    private String getPasswordInput() {
-        return editPassword.getText() == null
-                ? ""
-                : editPassword.getText()
-                .toString();
-    }
-
-    /**
-     * Checks whether either required credential field is missing.
-     */
-    private boolean hasInvalidRequiredFields(
-            String username,
-            String password
-    ) {
-        if (username.isEmpty()) {
-            editUsername.setError(
-                    getString(R.string.username_required)
+            setAuthenticationBusy(
+                    state.phase == LoginViewModel.Phase.WORKING
             );
 
-            editUsername.requestFocus();
-            return true;
-        }
+            if (state.phase == LoginViewModel.Phase.FAILED) {
+                viewModel.clearError();
 
-        if (password.isEmpty()) {
-            editPassword.setError(
-                    getString(R.string.password_required)
-            );
-
-            editPassword.requestFocus();
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Stores the authenticated user ID for use across the application.
-     */
-    private void saveLoggedInUser(long userId) {
-        getSharedPreferences(
-                PREFS_NAME,
-                MODE_PRIVATE
-        )
-                .edit()
-                .putLong(KEY_USER_ID, userId)
-                .apply();
-    }
-
-    /**
-     * Performs database and password work away from the UI thread.
-     */
-    private void submitAccountOperation(
-            String username,
-            String password,
-            boolean creatingAccount
-    ) {
-        if (authenticationBusy) {
-            return;
-        }
-
-        setAuthenticationBusy(true);
-
-        authenticationExecutor.execute(() -> {
-            final long userId;
-
-            try {
-                userId = creatingAccount
-                        ? databaseHelper.createUser(username, password)
-                        : databaseHelper.authenticateUser(username, password);
-            } catch (RuntimeException exception) {
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) {
-                        return;
-                    }
-
-                    setAuthenticationBusy(false);
-
-                    Toast.makeText(
-                            this,
-                            R.string.account_operation_failed,
-                            Toast.LENGTH_LONG
-                    ).show();
-                });
+                Toast.makeText(
+                        this,
+                        R.string.account_operation_failed,
+                        Toast.LENGTH_LONG
+                ).show();
 
                 return;
             }
 
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
+            if (state.phase == LoginViewModel.Phase.FINISHED
+                    && state.result != null) {
+                handleAuthenticationResult(
+                        state.result,
+                        state.creatingAccount
+                );
+            }
+        });
+    }
 
-                setAuthenticationBusy(false);
+    /**
+     * Collects credentials without changing password characters.
+     */
+    private void submit(boolean creatingAccount) {
+        String username = editUsername.getText() == null
+                ? ""
+                : editUsername.getText().toString();
 
-                if (userId == -1) {
-                    Toast.makeText(
-                            this,
-                            creatingAccount
-                                    ? R.string.username_exists
-                                    : R.string.invalid_credentials,
-                            Toast.LENGTH_SHORT
-                    ).show();
+        String password = editPassword.getText() == null
+                ? ""
+                : editPassword.getText().toString();
 
-                    return;
-                }
+        editUsername.setError(null);
+        editPassword.setError(null);
 
-                saveLoggedInUser(userId);
+        viewModel.submit(username, password, creatingAccount);
+    }
+
+    /**
+     * Converts service results into field errors or navigation.
+     */
+    private void handleAuthenticationResult(
+            AuthenticationService.Result result,
+            boolean creatingAccount
+    ) {
+        switch (result.status) {
+            case USERNAME_REQUIRED:
+                editUsername.setError(
+                        getString(R.string.username_required)
+                );
+                editUsername.requestFocus();
+                break;
+
+            case PASSWORD_REQUIRED:
+                editPassword.setError(
+                        getString(R.string.password_required)
+                );
+                editPassword.requestFocus();
+                break;
+
+            case PASSWORD_TOO_SHORT:
+                editPassword.setError(
+                        getString(R.string.password_too_short)
+                );
+                editPassword.requestFocus();
+                break;
+
+            case INVALID_CREDENTIALS:
+                Toast.makeText(
+                        this,
+                        R.string.invalid_credentials,
+                        Toast.LENGTH_SHORT
+                ).show();
+                break;
+
+            case USERNAME_EXISTS:
+                Toast.makeText(
+                        this,
+                        R.string.username_exists,
+                        Toast.LENGTH_SHORT
+                ).show();
+                break;
+
+            case SUCCESS:
+                saveLoggedInUser(result.userId);
 
                 if (creatingAccount) {
                     Toast.makeText(
@@ -272,16 +191,13 @@ public class LoginActivity extends AppCompatActivity {
 
                 startActivity(intent);
                 finish();
-            });
-        });
+                return;
+        }
+
+        viewModel.clearError();
     }
 
-    /**
-     * Prevents overlapping account requests.
-     */
     private void setAuthenticationBusy(boolean busy) {
-        authenticationBusy = busy;
-
         findViewById(R.id.buttonLogin).setEnabled(!busy);
         findViewById(R.id.buttonCreateAccount).setEnabled(!busy);
 
@@ -289,14 +205,10 @@ public class LoginActivity extends AppCompatActivity {
         editPassword.setEnabled(!busy);
     }
 
-    /**
-     * Closes the helper after any queued database operation finishes.
-     */
-    @Override
-    protected void onDestroy() {
-        authenticationExecutor.execute(() -> databaseHelper.close());
-        authenticationExecutor.shutdown();
-
-        super.onDestroy();
+    private void saveLoggedInUser(long userId) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putLong(KEY_USER_ID, userId)
+                .apply();
     }
 }

@@ -23,4 +23,14 @@ public class SQLiteUserRepository implements UserRepository {
     public double getGoalWeight(long userId) {
         return databaseHelper.getGoalWeight(userId);
     }
+
+    @Override
+    public long createUser(String username, String password) {
+        return databaseHelper.createUser(username, password);
+    }
+
+    @Override
+    public long authenticateUser(String username, String password) {
+        return databaseHelper.authenticateUser(username, password);
+    }
 }
