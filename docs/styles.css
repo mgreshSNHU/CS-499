@@ -215,6 +215,140 @@ header {
 }
 
 /* ==========================================================================
+   Code Review Page
+   ========================================================================== */
+
+.review-page {
+  padding: 64px 0 88px;
+}
+
+.review-page > .wrap {
+  max-width: 960px;
+}
+
+.review-eyebrow {
+  color: var(--purple-light);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.review-page h1 {
+  font-size: clamp(36px, 6vw, 56px);
+  margin-bottom: 20px;
+}
+
+.review-page h2 {
+  font-size: 24px;
+  line-height: 1.3;
+  margin: 40px 0 18px;
+}
+
+.review-intro {
+  max-width: 960px;
+  color: #c6cfdd;
+  font-size: 18px;
+}
+
+.review-artifacts {
+  padding-left: 22px;
+  color: #c6cfdd;
+}
+
+.review-artifacts li {
+  margin-bottom: 6px;
+}
+
+.review-artifacts li::marker {
+  color: var(--purple);
+}
+
+.review-video {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--border-dark);
+  border-radius: 12px;
+}
+
+.review-video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.review-video-link {
+  margin: 14px 0 32px;
+  color: #c6cfdd;
+  font-size: 14px;
+}
+
+.review-page p a {
+  color: var(--purple-light);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.review-page p a:hover {
+  color: #fff;
+}
+
+.review-script {
+  border-top: 1px solid var(--border-dark);
+  border-bottom: 1px solid var(--border-dark);
+}
+
+.review-script summary {
+  padding: 20px 8px;
+  cursor: pointer;
+  color: var(--purple-light);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.review-script summary:hover {
+  color: #fff;
+}
+
+.review-script summary:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+
+.review-script-content {
+  max-width: 100ch;
+  max-height: 60vh;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 0 16px 24px 8px;
+  color: #c6cfdd;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.review-script-content:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+
+.review-script-content h3 {
+  margin-top: 30px;
+  color: #fff;
+}
+
+@media (max-width: 600px) {
+  .review-page {
+    padding: 40px 0 56px;
+  }
+
+  .review-intro {
+    font-size: 16px;
+  }
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 
