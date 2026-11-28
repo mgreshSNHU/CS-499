@@ -34,10 +34,57 @@
                     <p class="intro">
                         I'm Michael Gresh, a software developer and computer science student at Southern New Hampshire University.
                     </p>
-                    <a class="button" href="code-review.html">
-                        Watch my code review
-                    </a>
+                    <div class="hero-actions">
+                        <a class="button" href="#projects">Explore the capstone</a>
+                        <a class="hero-secondary-link" href="code-review.html">
+                            Watch my code review
+                        </a>
+                    </div>
                 </div>
+            </div>
+        </section>
+        <section class="capstone-projects" id="projects" aria-labelledby="projects-heading">
+            <div class="wrap">
+                <h2 id="projects-heading">Capstone Projects</h2>
+
+                <article class="capstone-project">
+                    <div>
+                        <p class="project-category">Software Design and Engineering</p>
+                        <h3>Impetus Weight Tracker</h3>
+                    </div>
+                    <div>
+                        <p>
+                            I refactored a Java and SQLite Android app to separate screen
+                            state, business rules, and data access. Password
+                            hashing and database upgrades added to preserve existing records.
+                        </p>
+                        <a class="project-link" href="impetus.html">
+                            View the Impetus enhancement
+                        </a>
+                    </div>
+                </article>
+
+                <article class="capstone-project">
+                    <div>
+                        <p class="project-category">Algorithms and Data Structures</p>
+                        <h3>Course Planner</h3>
+                    </div>
+                    <p>
+                        I added a prerequisite graph to a C++ course planner so it can
+                        detect circular dependencies and produce a valid course sequence.
+                    </p>
+                </article>
+
+                <article class="capstone-project">
+                    <div>
+                        <p class="project-category">Databases</p>
+                        <h3>Animal Shelter Dashboard</h3>
+                    </div>
+                    <p>
+                        I added MongoDB indexing and server-side pagination, then measured
+                        how those changes affected the time it took to load the first page.
+                    </p>
+                </article>
             </div>
         </section>
     </main>

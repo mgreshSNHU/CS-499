@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Michael Gresh's software design and engineering enhancement for the Impetus Android weight tracker.">
+    <meta name="theme-color" content="#0b1320">
+    <title>Impetus Weight Tracker | Michael Gresh</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+        <div class="wrap nav">
+            <a class="brand" href="index.html">
+                Michael Gresh <small>SNHU / CS-499</small>
+            </a>
+            <a class="github" href="index.html">Back to portfolio</a>
+        </div>
+    </header>
+
+    <main id="main" class="review-page">
+        <div class="wrap">
+            <p class="review-eyebrow">Software Design and Engineering</p>
+            <h1>Impetus Weight Tracker</h1>
+            <p class="review-intro">
+                I refactored my Java and SQLite Android app to make its weight-tracking
+                workflows easier to test and to protect existing accounts and weigh-in records.
+            </p>
+
+            <nav aria-label="Impetus source code">
+                <a class="button" href="https://github.com/mgreshSNHU/CS-499/tree/baseline-original/capstone-projects/software-engineering/impetus" target="_blank">
+                    View original source
+                </a>
+                <a class="button" href="https://github.com/mgreshSNHU/CS-499/tree/impetus-enhanced/capstone-projects/software-engineering/impetus" target="_blank">
+                    View enhanced source
+                </a>
+            </nav>
+
+            <section aria-labelledby="impetus-screens-heading">
+                <h2 id="impetus-screens-heading">Screenshots</h2>
+
+                <div class="impetus-screens">
+                    <figure>
+                        <a href="assets/images/impetus-dashboard.png">
+                            <img src="assets/images/impetus-dashboard.png"
+                                alt="Dashboard showing current weight, goal progress, and recent weigh-ins">
+                        </a>
+                        <figcaption>Dashboard</figcaption>
+                    </figure>
+
+                    <figure>
+                        <a href="assets/images/impetus-progress.png">
+                            <img src="assets/images/impetus-progress.png"
+                                alt="Progress screen showing a weight trend chart and total change">
+                        </a>
+                        <figcaption>Progress</figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section aria-labelledby="selection">
+                <h2 id="selection">Why I chose Impetus</h2>
+                <p>
+                    I built Impetus in CS 360, Mobile Architecture and Programming. It lets
+                    users manage accounts, record weigh-ins, set goals, and review progress.
+                    Users can also opt in to SMS notifications when they reach a goal. The
+                    original Android activities handled screen behavior, business rules, and
+                    database access together. I chose Impetus to practice improving the
+                    design of an existing application while preserving the workflows people
+                    already used.
+                </p>
+            </section>
+
+            <section aria-labelledby="changes">
+                <h2 id="changes">What I changed</h2>
+                <p>
+                    I introduced ViewModels for screen state, services for validation and
+                    progress calculations, and repository interfaces for data access.
+                    I kept SQLite and moved database and password operations off the UI
+                    thread. I replaced plaintext passwords with salted PBKDF2 hashes, scoped
+                    access to user-owned records, and added database migrations that preserve
+                    accounts and weigh-ins during upgrades.
+                </p>
+            </section>
+
+            <section aria-labelledby="verification">
+                <h2 id="verification">What I learned from testing</h2>
+                <p>
+                    Repository interfaces let me test service behavior without running
+                    Android or SQLite. I also tested complete workflows. Deleting recent
+                    weigh-ins initially left empty space on the dashboard where older entries
+                    should have appeared. Fixing that behavior showed me why I needed to
+                    verify what happened across screens after a change. I also learned to
+                    test database upgrades with existing accounts and records. A clean
+                    installation exercises a different path.
+                </p>
+            </section>
+
+            <section aria-labelledby="outcomes">
+                <h2 id="outcomes">Capstone course outcomes</h2>
+                <ul class="review-artifacts">
+                    <li><strong>Outcome 3:</strong> I kept SQLite, added repository
+                        interfaces for testability, and corrected how the app orders
+                        weigh-ins and calculates progress.</li>
+                    <li><strong>Outcome 4:</strong> I used ViewModels, background
+                        execution, and automated tests to make the app easier to
+                        maintain and verify.</li>
+                    <li><strong>Outcome 5:</strong> I addressed risks from plaintext
+                        credentials, destructive upgrades, and access to user-owned
+                        records.</li>
+                </ul>
+                <p class="review-video-link">
+                    <a id="open-impetus-review" href="https://youtu.be/qJPNgPypuGQ?t=75">
+                        Watch the Impetus code review
+                    </a>
+                </p>
+            </section>
+        </div>
+    </main>
+
+<dialog class="review-dialog" id="impetus-review"
+        aria-labelledby="impetus-review-title">
+    <div class="review-dialog-header">
+        <h2 id="impetus-review-title">Impetus Code Review</h2>
+        <form method="dialog">
+            <button class="github" autofocus>Close</button>
+        </form>
+    </div>
+
+    <div class="review-video">
+        <iframe id="impetus-review-player"
+                title="Impetus segment of Michael Gresh’s code review"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowfullscreen></iframe>
+    </div>
+</dialog>
+
+<script>
+    const reviewLink = document.querySelector('#open-impetus-review');
+    const reviewDialog = document.querySelector('#impetus-review');
+    const reviewPlayer = document.querySelector('#impetus-review-player');
+
+    reviewLink.addEventListener('click', (event) => {
+        if (typeof reviewDialog.showModal !== 'function'
+                || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        event.preventDefault();
+        reviewDialog.showModal();
+        reviewPlayer.src =
+            'https://www.youtube-nocookie.com/embed/qJPNgPypuGQ?start=75&end=807&autoplay=1';
+    });
+
+    reviewDialog.addEventListener('close', () => {
+        reviewPlayer.removeAttribute('src');
+        reviewLink.focus();
+    });
+</script>
+
+</body>
+
+</html>

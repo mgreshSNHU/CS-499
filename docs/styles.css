@@ -192,6 +192,77 @@ header {
   color: var(--purple-light);
 }
 
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    margin-top: 18px;
+}
+
+.hero-actions .button {
+    margin-top: 0;
+}
+
+.hero-secondary-link {
+    color: var(--purple-light);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.capstone-projects {
+    padding: clamp(52px, 8vw, 96px) 0;
+    scroll-margin-top: 96px;
+    background: #f6f8fb;
+    color: #172236;
+}
+
+.capstone-projects h2 {
+    margin: 0 0 24px;
+    font-size: clamp(30px, 4vw, 44px);
+    line-height: 1.15;
+}
+
+.capstone-project {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 12px 40px;
+    padding: 24px 0;
+    border-top: 1px solid #dbe1e8;
+}
+
+.capstone-project:last-child {
+    border-bottom: 1px solid #dbe1e8;
+}
+
+.capstone-project h3,
+.capstone-project p {
+    margin: 0;
+}
+
+.capstone-project .project-category {
+    margin-bottom: 4px;
+    color: #644c9a;
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.project-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: #644c9a;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+@media (max-width: 650px) {
+    .capstone-project {
+        grid-template-columns: 1fr;
+    }
+}
+
 .intro {
   font-size: 17px;
   color: #c6cfdd;
@@ -346,6 +417,73 @@ header {
   .review-intro {
     font-size: 16px;
   }
+}
+
+.review-dialog {
+    width: min(860px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: clamp(12px, 3vw, 24px);
+    border: 1px solid var(--border-dark);
+    border-radius: 12px;
+    background: var(--deep);
+    color: #fff;
+}
+
+.review-dialog::backdrop {
+    background: rgb(0 0 0 / 75%);
+}
+
+.review-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.review-dialog-header h2 {
+    margin: 0;
+    font-size: 1.125rem;
+}
+
+.review-dialog-header button {
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.review-dialog .review-video {
+    min-height: 200px;
+}
+
+.impetus-screens {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 250px));
+    gap: 24px;
+}
+
+.impetus-screens figure {
+    margin: 0;
+}
+
+.impetus-screens img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border-dark);
+    border-radius: 16px;
+}
+
+.impetus-screens figcaption {
+    margin-top: 8px;
+    color: #c6cfdd;
+    font-size: 0.875rem;
+}
+
+@media (max-width: 540px) {
+    .impetus-screens {
+        grid-template-columns: minmax(0, 250px);
+    }
 }
 
 /* ==========================================================================
