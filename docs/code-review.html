@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description"
+          content="Michael Gresh's code review of three computer science capstone artifacts.">
+    <meta name="theme-color" content="#0b1320">
+    <title>Code Review | Michael Gresh</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body id="top">
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+        <div class="wrap nav">
+            <a class="brand" href="index.html">
+                Michael Gresh <small>SNHU / CS-499</small>
+            </a>
+
+            <a class="github" href="index.html">
+                Back to portfolio
+            </a>
+        </div>
+    </header>
+
+    <main id="main" class="review-page">
+        <div class="wrap">
+            <p class="review-eyebrow">CS-499 Computer Science Capstone</p>
+
+            <h1>Code Review</h1>
+
+            <p class="review-intro">
+                This review examines three academic projects and the
+                improvements planned for each. I explain how the existing
+                code works, identify weaknesses, and discuss decisions
+                involving security, maintainability, and data integrity.
+            </p>
+
+            <ul class="review-artifacts" aria-label="Artifacts reviewed">
+                <li>Impetus · Software Design and Engineering</li>
+                <li>Course Planner · Algorithms and Data Structures</li>
+                <li>Animal Shelter Dashboard · Databases</li>
+            </ul>
+
+            <section aria-labelledby="video-heading">
+                <h2 id="video-heading">Watch the review</h2>
+
+                <div class="review-video">
+                    <iframe
+                        src="https://www.youtube-nocookie.com/embed/qJPNgPypuGQ"
+                        title="Michael Gresh reviewing three CS-499 capstone artifacts"
+                        loading="lazy"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowfullscreen>
+                    </iframe>
+                </div>
+
+                <p class="review-video-link">
+                    Prefer a separate window?
+                    <a href="https://youtu.be/qJPNgPypuGQ"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Watch on YouTube
+                    </a>.
+                </p>
+            </section>
+
+            <details class="review-script">
+                <summary>Read the presentation script</summary>
+
+                <div class="review-script-content"
+                    tabindex="0"
+                    role="region"
+                    aria-label="Presentation script">
+                    Hello, my name is Michael Gresh, and this is my code review video for the CS-499 Computer Science Capstone. In this video, I’ll be reviewing the three projects that I have chosen as artifacts for my capstone project.
+
+                    The first is a weight-tracking Android application I developed in CS-360. This project will focus on software engineering and design. The second is a C++ Course Planner from CS-300. Its enhancements will focus on algorithms and data structures, specifically analyzing course prerequisites. The third is an Animal Shelter Dashboard from CS-340, developed using Python and MongoDB. This project will focus on database performance and security.
+
+                    For each project, I’ll explain what the original code does, examine specific areas that need improvement, and describe my proposed enhancements. I’ll also connect those changes to the skills and course outcomes I intend to demonstrate. Let’s begin with Impetus.
+
+                    My first artifact is Impetus, an Android-based weight-tracking application that I developed in CS-360. It’s built using Android Studio, Java, and SQLite. The application allows users to create an account, record their weight, review previous entries, and establish a goal weight. Each weight entry also includes a date, time, a mood rating that I added, and optional notes.
+
+                    The dashboard and progress screens summarize the user’s information. The application can also send a text notification whenever a new weight entry reaches the configured goal, provided that the user has enabled notifications and granted the necessary permissions.
+
+                    I selected this project for software engineering and design because it has working functionality that I can build on. The main goal is to improve how the application’s responsibilities are organized while strengthening security and making its behavior easier to test.
+
+                    Let’s begin with the weight-entry process. Here in AddWeightActivity, we have a method called saveWeighIn. This reads the information entered into the form, checks whether the weight field is empty, and then attempts to convert the entered text into a number. If the conversion fails, it displays an error and stops processing.
+
+                    It then collects the date, time, mood, and notes. Depending on whether the user is editing an existing record, it either updates that record or creates a new one. There are useful safeguards here already, as the application handles missing weight input and numeric parsing errors instead of simply assuming that every entry is valid.
+
+                    However, these checks are still part of the Android Activity. The same class handles the screen controls and decisions about whether the information should be accepted. I’ve also noticed that the validation is incomplete. Successfully converting text into a number doesn’t establish that it’s an acceptable weight value. For example, this method doesn’t explicitly reject zero or negative values. It also doesn’t validate the date before passing it onward. These findings relate to the checklist’s defensive programming questions about validating input for correctness and completeness.
+
+                    For the next part, I want to go down to the createNewWeighIn method. Here, the Activity calls the database helper directly. After a successful insert, it checks whether a goal notification should be sent, displays a message, and then closes the screen.
+
+                    Following this process shows the main architectural concern: one Activity coordinates the interface, validation, database access, and notification behavior. There are separate methods, which helps readability, but the responsibilities are still tied to the screen. That makes the business rules harder to reuse or test independently.
+
+                    This method sends an SMS notification when a new weigh-in reaches the user’s target weight. It determines whether the application should send a goal notification by checking whether notifications are enabled, retrieving the user’s goal weight, and comparing the new weight with that goal. It also checks SMS permission and whether a phone number is available.
+
+                    Those checks are important. The application should respect the user’s settings and the device’s permission requirements. What’s missing is a record that the user has already achieved this particular goal.
+
+                    As it’s currently written, another qualifying new entry can pass through the same checks and request another notification. The code evaluates whether the entry meets the goal, but it doesn’t distinguish a first achievement from a later entry after that achievement.
+
+                    My planned enhancement will store goal-achievement state. The weight-management service will evaluate whether the goal has been reached and whether that achievement has already been recorded. For the same goal, a later qualifying entry should update the user’s progress without requesting the same achievement notification again. This connects to the checklist’s questions about complete branch logic and whether the code correctly implements the intended behavior.
+
+                    Another issue concerns the order of the user’s weight history. The database currently returns entries in descending order by record ID. That represents the order in which records were inserted rather than necessarily the dates of the weigh-ins themselves.
+
+                    The progress calculation treats the first entry as the current weight and the last entry as the starting weight. That can produce the wrong interpretation when someone adds an older weigh-in after a newer one. The older measurement receives a newer record ID even though it happened earlier chronologically.
+
+                    My proposed process would retrieve history chronologically so that progress calculations use the measurement dates consistently. This is part of making sure the application operates on the correct data, which is another defensive programming consideration in the checklist.
+
+                    The next finding concerns authentication. Back here in DatabaseHelper, the createUser method stores the supplied password directly in the database. The authentication method then compares the entered credentials with the stored values.
+
+                    The query uses parameterized arguments, which is a useful safeguard. However, parameterized queries don’t protect a password that’s stored directly. My enhancement will replace this approach with salted password hashing using a suitable password-derivation method. Authentication will verify the entered password against that stored representation. I’ll also need to account for existing users when changing the credential storage format.
+
+                    That leads to the database upgrade process. The current upgrade method drops the weigh-in and user tables and then recreates them. If a future database version upgrade uses this method, existing records will be lost.
+
+                    This doesn’t mean records disappear every time the application starts. The concern is specifically what happens when the database version changes. My plan is to introduce versioned migrations that modify the database while preserving existing accounts and weight records. Together, these changes address the protection and integrity of user information.
+
+                    These findings support the layered architecture described in my enhancement plan. Looking at the pseudocode, the presentation layer will collect user input and display results. The Activities will remain responsible for the Android interface, while ViewModels coordinate the screen’s state and interactions.
+
+                    A dedicated weight-management service will handle the business rules, including validating entries, calculating progress, and evaluating goal achievement. Repository interfaces will separate those rules from the SQLite implementation. The service will request data operations through the repository instead of depending directly on the database helper.
+
+                    The tradeoff is that this introduces more components and requires additional setup. For this application, I believe that’s justified because it creates clear responsibilities and allows the business rules to be tested without navigating through the Android screens.
+
+                    Following the pseudocode, the process begins when the user submits an entry. The ViewModel passes that information to the service for validation. If validation fails, the application returns an error without saving the entry.
+
+                    If validation succeeds, the repository saves the entry and retrieves the user’s history and current goal. The service then calculates progress and evaluates goal achievement. If this is the first achievement of the current goal, the application records that state and requests a notification. Finally, the presentation layer displays the updated progress and goal status.
+
+                    This follows the same overall user workflow while giving each part of the application a clearer job.
+
+                    Now I want to discuss testing and course outcomes. The existing test files contain basic example checks. One verifies a simple arithmetic result, and the other checks the application’s package name. They don’t verify the application’s weight calculations, goal behavior, or database migrations.
+
+                    Separating the business rules will allow me to add meaningful automated tests to this application. For example, I’ll test that invalid weights are rejected, that progress calculations use correctly ordered history, and that a second qualifying entry doesn’t request another achievement notification for the same goal.
+
+                    I’ll also test database operations and confirm that an upgrade preserves an existing account and its weight records. These tests will help evaluate whether the architectural changes actually improve readability.
+
+                    These enhancements align with the three course outcomes I outlined. For Course Outcome 3, I’ll evaluate the existing design and make justified decisions about how to separate responsibilities and improve maintainability. For Course Outcome 4, I’ll apply ViewModels, service classes, repository interfaces, and automated testing to improve the application’s structure and readability. For Course Outcome 5, I’ll strengthen password storage, improve input validation, and introduce migrations that preserve user information.
+
+                    Overall, the enhancements will demonstrate my ability to take an existing application, identify specific weaknesses, and improve its design without losing the functionality and data that users depend on. That concludes my portion for the Impetus application. My next artifact is the C++ Course Planner, which focuses on algorithms and data structures.
+
+                    My second artifact is a Course Planner application that I developed in CS-300. The application was written in C++. It reads course information from a CSV file, organizes that information in a binary search tree, and allows users to list courses or search for a specific course.
+
+                    Each course contains a course number, a title, and a vector of prerequisite identifiers. The vector allows each course to store a variable number of prerequisites. The Node structure holds a course and pointers to its left and right children. Those connections form the binary search tree.
+
+                    I selected this artifact for the algorithms and data structures portion because it provides an opportunity to extend the program beyond storing and retrieving course information. My proposed enhancements will analyze prerequisite relationships, identify circular dependencies, and generate a valid order for completing courses.
+
+                    The loading process already includes several useful safeguards. Looking at the loadCoursesFromFile function, the application first checks whether the file can be opened. It then reads the file one line at a time and separates each line into course information.
+
+                    During the first pass, it checks whether the course number and title are present. It also rejects duplicate course numbers and collects the prerequisite identifiers. The second pass checks whether each referenced prerequisite exists somewhere in the file.
+
+                    For example, if a course requires CS2000, but CS2000 is missing from the file, the application reports an error. This is important because a prerequisite reference should point to an actual course. It also means my enhancement doesn’t need to introduce that check from scratch. I’ll preserve it and extend the dependency validation.
+
+                    Another positive design choice is that the existing tree is cleared only after these checks succeed. That protects the tree’s contents from being replaced by a partially validated file. These checks relate to the code review checklist’s defensive programming criteria, particularly whether imported data is checked for validity and completeness.
+
+                    Now I want to talk about the binary tree and its current limitations. The binary search tree organizes courses by course number. During a search, the application compares the requested identifier with the current node. If the identifier is smaller, it follows the left branch. If it’s larger, it follows the right. This continues until the course is found or the search reaches an empty pointer.
+
+                    The efficiency depends on the tree’s height. When the tree is reasonably balanced, the search can eliminate a large portion of the remaining courses at each step. However, this implementation doesn’t automatically balance the tree. If courses are inserted in sorted order, the tree can become a long chain, and a search may need to examine every node.
+
+                    In complexity terms, searching takes time proportional to the tree’s height. That can be logarithmic for a well-shaped tree but linear in the worst case. This is a useful performance tradeoff to recognize. My proposed enhancement focuses on dependency analysis rather than replacing the tree with a balanced implementation.
+
+                    The in-order traversal visits the left subtree, prints the current course, and then visits the right subtree. That produces a list sorted by course number. However, a sorted course list is not necessarily a valid order for completing the courses.
+
+                    The output currently calls this a sample schedule, but the traversal does not examine prerequisite relationships. For example, suppose CS1000 requires CS2000. Sorting the identifiers puts CS1000 first, even though CS2000 must be completed first. This finding connects to the checklist’s questions about whether the code implements its intended design and whether its descriptions match its actual behavior.
+
+                    Now let’s go back to loadCoursesFromFile. The existing prerequisite check answers one question: does the referenced course exist? It doesn’t answer a second question: can these courses actually be completed in an order that satisfies the prerequisites?
+
+                    Consider two courses. CS100 requires CS200, and CS200 requires CS100. Both identifiers exist, so both references would pass the current validation. But neither course can be completed first. This creates a circular dependency.
+
+                    A course that lists itself as a prerequisite presents the same basic problem. The current validation loop checks membership in the set of course numbers. It doesn’t follow relationships from one course to another, so it can’t identify those cycles.
+
+                    My enhancement will address this gap by representing the prerequisites as a directed graph and examining the connections between courses. This extends the existing validation to consider whether the relationships themselves are valid rather than checking only whether their identifiers exist.
+
+                    In the proposed graph, each course will be a vertex, and each prerequisite relationship will be a directed edge. I’ll use an adjacency list to store those connections, where each vertex has a collection of the courses connected to it. I plan to define the edge direction from the prerequisite to the course that depends on it.
+
+                    The existing tree and the graph will serve different purposes. The tree supports course lookup and sorted catalog output, while the graph represents dependencies.
+
+                    To detect cycles, I’ll use depth-first search. Each course will have one of three traversal states: unvisited, currently being visited, or complete. When the search reaches an unvisited course, it marks that course as being visited and explores its outgoing connections. After all the connections have been processed, the course is marked complete.
+
+                    If the search reaches a course that is still being visited, it has found a connection back to the active traversal path, which indicates a cycle. I’ll also start a search from every course that remains unvisited. That ensures the analysis covers separate groups of courses, not just the group connected to the first starting point.
+
+                    If a cycle is detected, the application should report the invalid dependency rather than present a course sequence as valid.
+
+                    Once the graph is confirmed to be acyclic, I will generate a course sequence using topological sorting. With the edge direction I described, this can be done by recording courses as the depth-first search finishes processing them and then reversing that finishing order.
+
+                    The resulting sequence places every prerequisite before the course that depends on it. There may be more than one correct sequence. If two courses don’t depend on each other, either one might appear first. The goal is therefore not to reproduce one exact list but to produce a list that satisfies every prerequisite relationship.
+
+                    The graph traversal also gives me a clear way to evaluate efficiency. With an adjacency list and efficient access to traversal states, depth-first search and topological ordering take time proportional to the number of vertices plus the number of edges.
+
+                    For this application, that means the number of courses plus the number of prerequisite relationships. The graph’s storage also grows with those two quantities. That complexity describes the graph processing. File parsing, validation, and building the existing tree all have their own costs.
+
+                    The tradeoff is additional memory and more implementation logic. In return, the application gains the ability to answer dependency questions that course-number ordering alone can’t answer.
+
+                    I will evaluate the enhancement using several small, understandable course datasets. A simple prerequisite chain should produce the expected order. A branching example should place all required prerequisites before their dependent course. I’ll also test separate groups of courses to confirm that the traversal covers the entire graph.
+
+                    For invalid data, I’ll check missing prerequisite references, a course requiring itself, and a cycle involving multiple courses. To verify a generated sequence, I’ll check the position of every prerequisite against the position of the course that depends on it. Each prerequisite must appear earlier. That provides a correctness check even when several different sequences would be valid.
+
+                    These enhancements align with Course Outcomes 3 and 4. For Outcome 3, I’ll demonstrate my ability to select appropriate data structures, apply algorithmic principles, and evaluate computational efficiency and design tradeoffs. The comparison between the tree and the graph will be central to that outcome. Each structure supports a different requirement.
+
+                    For Outcome 4, I’ll demonstrate the implementation of adjacency lists, depth-first search, cycle detection, and topological sorting to solve a practical dependency problem.
+
+                    Overall, these enhancements will extend the Course Planner from organizing course information to analyzing whether prerequisite relationships allow a valid completion sequence. That concludes my review of the Course Planner. My final artifact is the Animal Shelter Dashboard, which focuses on databases.
+
+                    For my third and final artifact, I chose the Animal Shelter Dashboard that I created in CS-340. This application uses Python and MongoDB, with a dashboard built using Dash in a Jupyter environment.
+
+                    Users can filter animal shelter records into different rescue categories, such as water rescue, mountain or wilderness rescue, and disaster or individual tracking. The dashboard presents matching records in a table and includes a chart showing breed counts, with a map displaying the location of selected animals.
+
+                    I selected this artifact for databases because its existing functionality provides a foundation for improving query efficiency, data retrieval, input validation, and connection security. My enhancements will focus on how the application requests and handles database information, especially as the dataset grows.
+
+                    Moving over to the Python module, I can show you the AnimalShelter class. This class separates the database operations from the dashboard code. Its constructor creates a MongoDB client and selects the database and collection. The class then provides methods for creating, reading, updating, and deleting records.
+
+                    This separation is a useful starting point, as the dashboard can request information through the class rather than repeating connection and query code throughout the interface. The methods also catch exceptions and return a result to the caller. However, those results can sometimes hide important distinctions.
+
+                    For example, the read method returns an empty list when a query fails. An empty list can also mean that the query succeeded but found no matching records. That makes it harder for the interface to distinguish a database problem from a legitimate empty result.
+
+                    Going back to the dashboard, we’re going to look at the update_dashboard code. The dashboard builds queries based on the selected rescue category. Those queries combine conditions such as animal type, breed, sex, and age. The callback passes the query to the read method and converts the returned records into a data frame for display.
+
+                    The category filters are already defined in the application code, which gives the application some control over the queries it generates. My enhancements will build on that approach by establishing clearer validation rules at the database boundary.
+
+                    The first major efficiency finding is in the read method. Here, the application calls find with the supplied query and then converts the entire result into a Python list. There is no database-side limit in this method, so it retrieves every matching document.
+
+                    For a small dataset, this might be manageable. As the number of matches grows, however, more records must be transferred, stored in memory, and processed by the dashboard.
+
+                    At startup, the application passes an empty query, which requests all documents in the collection. The table displays ten records per page, but that does not mean MongoDB retrieves only ten records. The records have already been loaded before the table divides them into displayed pages. The same issue occurs when a rescue filter returns a large number of matches.
+
+                    This distinction is important. Display pagination controls what the user sees, while server-side pagination controls how much information the database returns for each request. This finding relates to the checklist’s questions about efficient storage use and whether the implementation supports the intended design.
+
+                    My planned enhancements will move pagination into the database query so that each table request retrieves a bounded set of records.
+
+                    The next finding concerns database configuration. Currently, the notebook assigns database credentials directly in the source, while the database module fixes settings such as the host, port, database name, and collection. This makes configuration changes depend on editing application code. It also risks exposing credentials when the notebook is shared.
+
+                    My plan is to load configuration from environment settings and handle missing settings more clearly. That separates deployment-specific information from the source code. It doesn’t replace database permissions or other connection protections, but it removes the need to embed credentials directly in the notebook.
+
+                    The database methods also need stronger input validation. For example, these methods check whether a query is None, but that doesn’t establish whether its fields, values, or scope are appropriate.
+
+                    An empty dictionary is not None. If passed to update_many or delete_many, it can select the entire collection, assuming the database account has permission to perform the operation.
+
+                    The dashboard shown here uses reads. I’m not claiming that it exposes these write methods through a public interface. The concern is that the reusable database module doesn’t establish strong enough boundaries for its callers.
+
+                    My enhancements will validate approved query parameters and reject inappropriate operation scopes. Database permissions will remain a separate layer of protection. This connects directly to the checklist’s defensive programming questions about validating arguments and operating on the correct data.
+
+                    The enhanced retrieval process will begin by receiving the user’s filters and requested page information. The application will validate the filter fields, their values, and the page size before building a MongoDB query.
+
+                    If validation fails, it will return an appropriate error rather than execute the request. For a valid request, the application will use approved fields to construct the query and apply a consistent sort order. It will then calculate the pagination offset and limit the number of returned records.
+
+                    The sort needs to be deterministic. If several records share the same sort value, a unique identifier can act as a tie-breaker so their ordering remains consistent for unchanged data.
+
+                    The application will return the records along with the information needed to navigate between pages. The table’s page controls will also need to request the appropriate page from the database. Adding a limit to the read method alone will not complete that behavior.
+
+                    One related consideration is the chart. Currently, the chart receives the table’s filtered data. If the table begins receiving only one page, the chart could accidentally become a summary of that page rather than all matching animals.
+
+                    What I plan to do is preserve the intended meaning of the visualization. If the chart represents all matching records, a database aggregation can calculate those counts without transferring every matching document to the dashboard. This is a good example of evaluating how a database change affects the rest of the application.
+
+                    The other major performance enhancement is indexing. An appropriate index can help MongoDB locate matching records without examining the entire collection. However, the index needs to fit the actual query and sort patterns.
+
+                    The supplied application code doesn’t create indexes or include query execution measurements, but that doesn’t prove the existing database has no indexes. I’ll inspect the database’s current indexes and execution plans before choosing any changes.
+
+                    These queries also include case-insensitive breed searches using regular expressions. I shouldn’t assume that any proposed index will improve those searches without measuring the results.
+
+                    Indexes also have costs. They use storage and add maintenance work when records are inserted, updated, or deleted. My goal is therefore to select useful indexes for the application’s workload rather than index every field.
+
+                    To evaluate the enhancements, I’ll compare the original and enhanced queries using equivalent filters and datasets. I’ll measure query execution time, the number of documents examined, and the number of records returned. Wherever relevant, I’ll also examine index-key statistics.
+
+                    I also plan to distinguish database execution time from the full time needed to retrieve and prepare a dashboard response. Using repeated measurements and recording the dataset size will make this comparison more meaningful.
+
+                    At this stage, these are planned evaluations. I don’t yet have measured results demonstrating a particular performance improvement.
+
+                    Ultimately, the plan is to verify both correctness and performance. For pagination, I’ll check that each request returns no more than the permitted page size and that page navigation uses the intended ordering.
+
+                    For validation, I’ll test unsupported filter fields, invalid values, and inappropriate page sizes. I’ll also check empty results and database failures so the application can communicate those situations clearly.
+
+                    For configuration, I’ll verify that the application can connect without credentials being embedded in the notebook. Finally, I’ll check that the table, chart, and map still present consistent information after the retrieval changes.
+
+                    These enhancements align with Course Outcomes 3, 4, and 5, as I listed in the enhancement plan. For Course Outcome 3, I’ll evaluate the existing database solution and make informed decisions about query design, indexing, pagination, and performance tradeoffs.
+
+                    For Outcome 4, I’ll apply improved query handling, environment-based configuration, and performance testing. For Outcome 5, I’ll strengthen input validation, restrict database requests to approved parameters, and remove credentials from the application source.
+
+                    Overall, this enhancement will demonstrate my ability to improve database operations while preserving the dashboard’s purpose and evaluating the results with measurable evidence.
+
+                    To sum up, this review examined three applications and the enhancements I plan on completing during CS-499. For the weight tracker, I will separate interface, business logic, and database responsibilities while improving validation, password storage, and data preservation.
+
+                    For the Course Planner, I will extend the existing prerequisite checks with graph-based cycle detection and topological sorting to generate valid course sequences. For the Animal Shelter Dashboard, I’ll improve database retrieval through server-side pagination, appropriate indexing, stronger validation, and environment-based configuration.
+
+                    Each enhancement addresses findings in the original code, and I will evaluate the changes through automated tests, dependency checks, and database performance measures.
+
+                    Together, these projects will demonstrate my ability to evaluate computing solutions, apply development techniques, and protect information. This review also supports Course Outcome 2 by communicating technical findings and explaining the reasoning behind my design decisions.
+
+                    Thank you for watching, and I look forward to your feedback.
+
+                </div>
+            </details>
+        </div>
+    </main>
+</body>
+
+</html>
