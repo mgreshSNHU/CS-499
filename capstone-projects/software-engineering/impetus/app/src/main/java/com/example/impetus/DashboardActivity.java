@@ -6,26 +6,23 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.graphics.Typeface;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.activity.EdgeToEdge;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Date;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.time.LocalTime;
 
 /**
@@ -49,7 +46,14 @@ public class DashboardActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_dashboard);
+        HeaderInsets.applyTo(findViewById(R.id.statusBarBackground));
+
+        TextView currentWeight = findViewById(R.id.textDashboardCurrentWeight);
+        currentWeight.setTypeface(
+                Typeface.create(currentWeight.getTypeface(), 900, false)
+        );
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
@@ -73,6 +77,28 @@ public class DashboardActivity extends AppCompatActivity {
         setupBottomNavigation();
 
         setupViewModel();
+    }
+
+    private void setupWindowInsets() {
+        View root = findViewById(R.id.main);
+        View statusBarBackground = findViewById(R.id.statusBarBackground);
+
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
+            Insets topInsets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.statusBars()
+                            | WindowInsetsCompat.Type.displayCutout()
+            );
+
+            var layoutParams = statusBarBackground.getLayoutParams();
+            if (layoutParams.height != topInsets.top) {
+                layoutParams.height = topInsets.top;
+                statusBarBackground.setLayoutParams(layoutParams);
+            }
+
+            return windowInsets;
+        });
+
+        ViewCompat.requestApplyInsets(root);
     }
 
     /**
@@ -306,9 +332,17 @@ public class DashboardActivity extends AppCompatActivity {
                 findViewById(R.id.textDashboardTrackingStreak);
         TextView textMood =
                 findViewById(R.id.textDashboardMood);
+        TextView lastLogged = findViewById(R.id.textDashboardLastLogged);
+        if (data.currentEntry == null) {
+            lastLogged.setVisibility(View.GONE);
+        } else {
+            lastLogged.setText(getString(
+                    R.string.dashboard_last_logged,
+                    data.currentEntry.getDate()
+            ));
+            lastLogged.setVisibility(View.VISIBLE);
+        }
 
-        CircularProgressIndicator circularProgress =
-                findViewById(R.id.circularGoalProgress);
         LinearProgressIndicator linearProgress =
                 findViewById(R.id.linearGoalProgress);
 
@@ -369,12 +403,11 @@ public class DashboardActivity extends AppCompatActivity {
 
         textProgressPercent.setText(
                 getString(
-                        R.string.percent_format,
+                        R.string.dashboard_goal_percent,
                         data.progressPercent
                 )
         );
 
-        circularProgress.setProgress(data.progressPercent);
         linearProgress.setProgress(data.progressPercent);
 
         findViewById(R.id.cardGoalReached).setVisibility(

@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import android.widget.Toast;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.activity.EdgeToEdge;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -34,7 +35,9 @@ public class HistoryActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_history);
+        HeaderInsets.applyTo(findViewById(R.id.statusBarBackground));
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);

@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
+import androidx.activity.EdgeToEdge;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.slider.Slider;
@@ -50,7 +51,9 @@ public class AddWeightActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_add_weight);
+        HeaderInsets.applyTo(findViewById(R.id.statusBarBackground));
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);

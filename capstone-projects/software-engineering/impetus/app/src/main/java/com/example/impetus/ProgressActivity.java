@@ -8,6 +8,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import android.widget.Toast;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.activity.EdgeToEdge;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -38,7 +39,9 @@ public class ProgressActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_progress);
+        HeaderInsets.applyTo(findViewById(R.id.statusBarBackground));
 
         currentUserId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getLong(KEY_USER_ID, -1);
