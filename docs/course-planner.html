@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Michael Gresh's algorithms and data structures enhancement for the ABCU Course Planner.">
+    <meta name="theme-color" content="#0b1320">
+    <title>ABCU Course Planner | Michael Gresh</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+        <div class="wrap nav">
+            <a class="brand" href="index.html">
+                Michael Gresh <small>SNHU / CS-499</small>
+            </a>
+            <a class="github" href="index.html#projects">Back to portfolio</a>
+        </div>
+    </header>
+
+    <main id="main" class="review-page">
+        <div class="wrap">
+            <p class="review-eyebrow">Algorithms and Data Structures</p>
+            <h1>ABCU Course Planner</h1>
+            <p class="review-intro">
+                I added prerequisite analysis to a C++ course catalog so academic advisers
+                can catch circular dependencies and see a valid order for completing courses.
+            </p>
+
+            <nav aria-label="ABCU Course Planner source code">
+                <a class="button" href="https://github.com/mgreshSNHU/CS-499/tree/baseline-original/capstone-projects/algorithms/course-planner"
+                    target="_blank" rel="noopener noreferrer">
+                    View original source
+                </a>
+                <a class="button" href="https://github.com/mgreshSNHU/CS-499/tree/course-planner-enhanced/capstone-projects/algorithms/course-planner"
+                    target="_blank" rel="noopener noreferrer">
+                    View enhanced source
+                </a>
+            </nav>
+
+            <section aria-labelledby="selection">
+                <h2 id="selection">Why I chose the Course Planner</h2>
+                <p>
+                    I built the original command-line application in February 2026 for CS 300,
+                    Data Structures and Algorithms. It loads a CSV catalog into a binary search
+                    tree so an adviser can list courses by course number or look up a course and
+                    its prerequisites. I chose this project because a catalog can list every
+                    course correctly and still contain prerequisites that make the plan impossible.
+                </p>
+            </section>
+
+            <section aria-labelledby="design">
+                <h2 id="design">How the tree and graph work together</h2>
+                <p>
+                    I kept the binary search tree for lookup and ordered listing. I added a
+                    directed graph backed by an adjacency list for prerequisite analysis. Each
+                    edge points from a prerequisite to the course that depends on it. During
+                    depth-first search, an edge back to a course on the active search path
+                    exposes a cycle. For a valid catalog, reversing the traversal's finishing
+                    order places each prerequisite before the courses that require it.
+                </p>
+                <p>
+                    The graph uses additional memory proportional to the number of courses and
+                    prerequisite links. Cycle detection and ordering take time proportional to
+                    those same counts. Course lookup still depends on the height of the
+                    unbalanced tree. The generated sequence establishes prerequisite order.
+                    Building a semester schedule would also require course availability and
+                    credit limits.
+                </p>
+            </section>
+
+            <section aria-labelledby="verification">
+                <h2 id="verification">What I learned from testing</h2>
+                <p>
+                    If CS 201 and CS 301 require each other, both course references exist, but
+                    neither course can come first. That distinction led me to test missing
+                    references and cycles separately. I also checked that a rejected import
+                    preserves the last valid catalog and sequence.
+                </p>
+                <p>
+                    All 20 automated tests passed, including tests for disconnected groups of
+                    courses and successful reloads. The sequence tests verify that each course
+                    appears once and every prerequisite comes before the courses that require it.
+                    That lets the tests accept multiple valid orders when courses are independent.
+                </p>
+            </section>
+
+            <section aria-labelledby="outcomes">
+                <h2 id="outcomes">Capstone course outcomes</h2>
+                <ul class="review-artifacts">
+                    <li><strong>Outcome 3:</strong> I chose data structures for two distinct
+                        operations and evaluated their time and storage trade-offs.</li>
+                    <li><strong>Outcome 4:</strong> I implemented graph traversal, cycle
+                        detection, and topological ordering, then verified their behavior with
+                        an automated test suite.</li>
+                </ul>
+                <p class="review-video-link">
+                    <a id="open-course-planner-review" href="https://youtu.be/qJPNgPypuGQ?t=814">
+                        Watch the Course Planner code review
+                    </a>
+                </p>
+            </section>
+        </div>
+    </main>
+
+    <dialog class="review-dialog" id="course-planner-review" aria-labelledby="course-planner-review-title">
+        <div class="review-dialog-header">
+            <h2 id="course-planner-review-title">Course Planner Code Review</h2>
+            <form method="dialog">
+                <button class="github" autofocus>Close</button>
+            </form>
+        </div>
+
+        <div class="review-video">
+            <iframe id="course-planner-review-player"
+                    title="Course Planner segment of Michael Gresh’s code review"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowfullscreen></iframe>
+        </div>
+    </dialog>
+
+    <script>
+        const reviewLink = document.querySelector('#open-course-planner-review');
+        const reviewDialog = document.querySelector('#course-planner-review');
+        const reviewPlayer = document.querySelector('#course-planner-review-player');
+
+        reviewLink.addEventListener('click', (event) => {
+            if (typeof reviewDialog.showModal !== 'function'
+                    || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+
+            event.preventDefault();
+            reviewDialog.showModal();
+            reviewPlayer.src =
+                'https://www.youtube-nocookie.com/embed/qJPNgPypuGQ?start=814&autoplay=1';
+        });
+
+        reviewDialog.addEventListener('close', () => {
+            reviewPlayer.removeAttribute('src');
+            reviewLink.focus();
+        });
+    </script>
+</body>
+
+</html>

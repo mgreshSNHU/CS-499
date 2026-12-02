@@ -11,6 +11,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 struct Course {
     std::string courseNumber;
@@ -95,6 +96,97 @@ private:
     }
 };
 
+class PrerequisiteGraph {
+public:
+    // Requires unique course numbers and validated prerequisite references.
+    explicit PrerequisiteGraph(const std::vector<Course>& courses)
+        : adjacency(courses.size()) {
+        courseNumbers.reserve(courses.size());
+
+        std::unordered_map<std::string, std::size_t> indexByNumber;
+        indexByNumber.reserve(courses.size());
+
+        for (std::size_t i = 0; i < courses.size(); ++i) {
+            courseNumbers.push_back(courses[i].courseNumber);
+            indexByNumber.emplace(courses[i].courseNumber, i);
+        }
+
+        for (std::size_t dependent = 0;
+             dependent < courses.size();
+             ++dependent) {
+            for (const std::string& prerequisite :
+                 courses[dependent].prerequisites) {
+                const std::size_t prerequisiteIndex =
+                    indexByNumber.at(prerequisite);
+
+                // Edge direction: prerequisite -> dependent course.
+                adjacency[prerequisiteIndex].push_back(dependent);
+            }
+        }
+    }
+
+    // Returns false for a cyclic graph and leaves order empty.
+    bool buildTopologicalOrder(std::vector<std::string>& order) const {
+        order.clear();
+
+        std::vector<VisitState> states(
+            courseNumbers.size(), VisitState::Unvisited);
+        std::vector<std::size_t> finished;
+        finished.reserve(courseNumbers.size());
+
+        // Visit every component, including isolated courses.
+        for (std::size_t vertex = 0;
+             vertex < courseNumbers.size();
+             ++vertex) {
+            if (states[vertex] == VisitState::Unvisited &&
+                !visit(vertex, states, finished)) {
+                return false;
+            }
+        }
+
+        order.reserve(finished.size());
+
+        // Reverse DFS finishing order gives prerequisites first.
+        for (auto it = finished.rbegin(); it != finished.rend(); ++it) {
+            order.push_back(courseNumbers[*it]);
+        }
+
+        return true;
+    }
+
+private:
+    enum class VisitState {
+        Unvisited,
+        Visiting,
+        Complete
+    };
+
+    std::vector<std::string> courseNumbers;
+    std::vector<std::vector<std::size_t>> adjacency;
+
+    bool visit(
+        std::size_t vertex,
+        std::vector<VisitState>& states,
+        std::vector<std::size_t>& finished) const {
+        states[vertex] = VisitState::Visiting;
+
+        for (std::size_t dependent : adjacency[vertex]) {
+            if (states[dependent] == VisitState::Visiting) {
+                return false;
+            }
+
+            if (states[dependent] == VisitState::Unvisited &&
+                !visit(dependent, states, finished)) {
+                return false;
+            }
+        }
+
+        states[vertex] = VisitState::Complete;
+        finished.push_back(vertex);
+        return true;
+    }
+};
+
 // --------------------------
 //      Utility Helpers
 // --------------------------
@@ -139,7 +231,11 @@ static std::vector<std::string> splitCSVLine(const std::string& line) {
 //      Core Program Functions
 // ---------------------------------
 
-static bool loadCoursesFromFile(const std::string& filename, BinarySearchTree& bst) {
+static bool loadCoursesFromFile(
+    const std::string& filename,
+    BinarySearchTree& bst,
+    std::vector<std::string>& courseSequence) {
+
     std::ifstream file(filename);
     if (!file.is_open()) {
         std::cout << "Error: Unable to open file \"" << filename << "\"." << std::endl;
@@ -207,6 +303,24 @@ static bool loadCoursesFromFile(const std::string& filename, BinarySearchTree& b
         }
     }
 
+    if (loadedCourses.empty()) {
+        std::cout << "File format error: no courses found in file."
+                  << std::endl;
+        return false;
+    }
+
+    // Reference validation above makes graph construction safe.
+    const PrerequisiteGraph graph(loadedCourses);
+    std::vector<std::string> validatedSequence;
+
+    if (!graph.buildTopologicalOrder(validatedSequence)) {
+        std::cout
+            << "Invalid dependencies: circular prerequisites detected. "
+            << "Courses were not loaded."
+            << std::endl;
+        return false;
+    }
+
     // Clear and replace existing data only after the new file is completely validated.
     bst.clear();
 
@@ -215,14 +329,40 @@ static bool loadCoursesFromFile(const std::string& filename, BinarySearchTree& b
         bst.insert(c);
     }
 
+    courseSequence.swap(validatedSequence);
+
     std::cout << "Courses loaded successfully." << std::endl;
+
     return true;
 }
 
 static void printCourseList(const BinarySearchTree& bst) {
     std::cout << std::endl;
-    std::cout << "Here is a sample schedule:" << std::endl;
+    std::cout << "Course catalog (sorted by course number):"
+              << std::endl;
     bst.printInOrder();
+    std::cout << std::endl;
+}
+
+static void printCourseSequence(
+    const BinarySearchTree& bst,
+    const std::vector<std::string>& courseSequence) {
+    std::cout << "\nValid course completion sequence:\n";
+
+    for (std::size_t i = 0; i < courseSequence.size(); ++i) {
+        const Course* course = bst.search(courseSequence[i]);
+
+        if (course == nullptr) {
+            std::cout << "Error: course sequence and catalog are inconsistent."
+                      << std::endl;
+            return;
+        }
+
+        std::cout << i + 1 << ". "
+                  << course->courseNumber << ", "
+                  << course->courseTitle << '\n';
+    }
+
     std::cout << std::endl;
 }
 
@@ -292,11 +432,13 @@ static void printMenu() {
     std::cout << "1. Load Data Structure." << std::endl;
     std::cout << "2. Print Course List." << std::endl;
     std::cout << "3. Print Course." << std::endl;
+    std::cout << "4. Print Course Completion Sequence." << std::endl;
     std::cout << "9. Exit" << std::endl;
 }
 
 int main() {
     BinarySearchTree bst;
+    std::vector<std::string> courseSequence;
     bool dataLoaded = false;
 
     std::cout << "Welcome to the course planner." << std::endl;
@@ -319,8 +461,11 @@ int main() {
                         continue;
                     }
 
-                    dataLoaded = loadCoursesFromFile(filename, bst);
-                    if (dataLoaded) break;
+                    if (loadCoursesFromFile(
+                            filename, bst, courseSequence)) {
+                        dataLoaded = true;
+                        break;
+                    }
 
                     std::cout << "Try again? (y/n): ";
                     std::string ans;
@@ -345,6 +490,15 @@ int main() {
                     std::cout << "Error: Please load data first (Option 1)." << std::endl;
                 } else {
                     printSingleCourse(bst);
+                }
+                break;
+            }
+            case 4: {
+                if (!dataLoaded) {
+                    std::cout << "Error: Please load data first (Option 1)."
+                              << std::endl;
+                } else {
+                    printCourseSequence(bst, courseSequence);
                 }
                 break;
             }
